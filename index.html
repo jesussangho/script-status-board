@@ -117,9 +117,10 @@ dialog .chk input{width:auto;margin-right:6px}
     <b>초기화</b>
     <div class="sub" id="cScope"></div>
     <label class="chk"><input type="checkbox" id="cState"> 상태 (미착수로 변경, 테스트일 삭제)</label>
+    <label class="chk"><input type="checkbox" id="cOwner"> 담당자 (이름 삭제)</label>
     <label class="chk"><input type="checkbox" id="cNote"> 비고 (기존 버전, 수정 버전, 메모)</label>
     <label class="chk"><input type="checkbox" id="cErr"> 오류 (등록된 오류 삭제)</label>
-    <div class="sub">담당자, OS, 대상, 버전은 그대로 둡니다. 지우기 전에 백업 파일(.json)을 자동으로 내려받으며, "복구" 버튼으로 되돌릴 수 있습니다.</div>
+    <div class="sub">OS, 대상, 버전은 그대로 둡니다. 담당자는 체크한 경우에만 지웁니다. 지우기 전에 백업 파일(.json)을 자동으로 내려받으며, "복구" 버튼으로 되돌릴 수 있습니다.</div>
     <div class="btns"><button type="button" data-close>취소</button><button class="pri" id="cRun" disabled>초기화</button></div>
   </form>
 </dialog>
@@ -395,21 +396,22 @@ const filtered=()=>!!($('fCat').value||$('fState').value||$('fText').value.trim(
 const clearErrors=()=>errors.filter(e=>!filtered()||clearIds.includes(e.target));
 function cLabel(){
   cArmed=false;$('cRun').textContent='초기화';
-  $('cRun').disabled=!($('cState').checked||$('cNote').checked||$('cErr').checked);
+  $('cRun').disabled=!($('cOwner').checked||$('cState').checked||$('cNote').checked||$('cErr').checked);
 }
 $('clearBtn').onclick=()=>{
   $('formC').reset();clearIds=filteredTargets().map(t=>t.id);cLabel();
   $('cScope').textContent=(filtered()?'지금 화면에 걸러진 대상 ':'전체 대상 ')+clearIds.length+'개, 오류 '+clearErrors().length+'건';
   $('dlgC').showModal();
 };
-['cState','cNote','cErr'].forEach(i=>$(i).onchange=cLabel);
+['cState','cOwner','cNote','cErr'].forEach(i=>$(i).onchange=cLabel);
 $('formC').onsubmit=async ev=>{
   ev.preventDefault();
   if(!cArmed){cArmed=true;$('cRun').textContent='한 번 더 누르면 삭제';return}
-  const doState=$('cState').checked,doNote=$('cNote').checked,errs=$('cErr').checked?clearErrors():[];
+  const doOwner=$('cOwner').checked,doState=$('cState').checked,doNote=$('cNote').checked,errs=$('cErr').checked?clearErrors():[];
   const backup={},jobs=[];
   for(const t of targets().filter(t=>clearIds.includes(t.id))){
     const v=stOf(t),patch={};
+    if(doOwner&&v.owner)patch.owner='';
     if(doState&&(v.state!=='todo'||v.date))Object.assign(patch,{state:'todo',date:''});
     if(doNote&&(v.oldVer||v.newVer||v.note))Object.assign(patch,{oldVer:'',newVer:'',note:''});
     const keys=Object.keys(patch);
