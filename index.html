@@ -47,6 +47,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--card);font-
   <button id="delCat" hidden></button>
   <button id="resetOrder" hidden>순서 초기화</button>
   <button id="clearBtn">초기화</button>
+  <button id="wipeBtn">전체 초기화</button>
   <button id="addTarget">+ 대상 추가</button>
   <button id="restore" hidden>삭제 대상 복원</button>
   <button id="exp" hidden>백업</button>
@@ -122,6 +123,16 @@ dialog .chk input{width:auto;margin-right:6px}
     <label class="chk"><input type="checkbox" id="cErr"> 오류 (등록된 오류 삭제)</label>
     <div class="sub">OS, 대상, 버전은 그대로 둡니다. 담당자는 체크한 경우에만 지웁니다. 지우기 전에 백업 파일(.json)을 자동으로 내려받으며, "복구" 버튼으로 되돌릴 수 있습니다.</div>
     <div class="btns"><button type="button" data-close>취소</button><button class="pri" id="cRun" disabled>초기화</button></div>
+  </form>
+</dialog>
+<dialog id="dlgW">
+  <form id="formW">
+    <b>전체 초기화</b>
+    <div class="sub">모든 입력(담당자, 상태, 테스트일, 비고, 오류)과 대상 변경(추가, 삭제, 이름·버전·OS 수정, 순서)을 지우고 처음 목록으로 되돌립니다. 모든 사용자 화면에 적용됩니다.</div>
+    <div class="sub" id="wScope"></div>
+    <label for="wText">계속하려면 <b>전체초기화</b>를 입력하세요.</label><input id="wText" autocomplete="off">
+    <div class="sub">지우기 전에 백업 파일(.json)을 자동으로 내려받으며, "복구" 버튼으로 되돌릴 수 있습니다.</div>
+    <div class="btns"><button type="button" data-close>취소</button><button class="pri" id="wRun" disabled>전체 초기화</button></div>
   </form>
 </dialog>
 <dialog id="dlgT">
@@ -318,6 +329,7 @@ function render(){
     const td=el('td');td.append(b);tr.append(td);return tr;
   }));
   $('addTarget').disabled=!ready;
+  $('wipeBtn').hidden=tab!=='T';$('wipeBtn').disabled=!ready;
   $('clearBtn').hidden=tab!=='T';$('clearBtn').disabled=!ready;
   $('resetOrder').hidden=tab!=='T'||!extra.some(x=>x.order!=null);
   const dc=$('fCat').value,dn=targets().filter(t=>t.cat===dc).length;
@@ -389,6 +401,29 @@ $('delCat').onclick=async()=>{
 };
 $('resetOrder').onclick=async()=>{
   for(const x of extra.filter(x=>x.order!=null))if(!await write(()=>db.doc('targets/'+x.id).set({order:null})))break;
+};
+// 전체 초기화: 저장된 모든 문서를 삭제
+$('wipeBtn').onclick=()=>{
+  $('formW').reset();$('wRun').disabled=true;
+  $('wScope').textContent='저장된 데이터 '+Object.keys(latest).length+'건을 삭제합니다.';
+  $('dlgW').showModal();
+};
+$('wText').oninput=()=>{$('wRun').disabled=$('wText').value.trim()!=='전체초기화'};
+$('formW').onsubmit=async ev=>{
+  ev.preventDefault();
+  if($('wText').value.trim()!=='전체초기화')return;
+  const backup={...latest},paths=Object.keys(backup);
+  $('dlgW').close();
+  if(!paths.length){notice('초기화할 내용이 없습니다.');return}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
+  a.download='전체초기화전_백업_'+today()+'_'+new Date().toTimeString().slice(0,8).replace(/:/g,'')+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  $('wipeBtn').disabled=$('clearBtn').disabled=true;
+  let done=0;
+  for(const p of paths){if(!await write(()=>db.doc(p).delete()))break;done++}
+  render();
+  if(done===paths.length)notice('전체 초기화했습니다. 되돌리려면 "복구"에서 방금 받은 백업 파일을 선택하세요.');
 };
 // 초기화: 화면에 보이는 대상의 상태·비고·오류를 지움
 let clearIds=[],cArmed=false;
