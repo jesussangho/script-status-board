@@ -53,7 +53,7 @@ details.menu summary::-webkit-details-marker{display:none}
 .grp{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px}
 .grp b{font-size:14px}.grp small{color:var(--sub);margin-left:8px;font-size:12px}
 .grp button{font-size:12px;padding:2px 10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
 .card:hover{border-color:color-mix(in srgb,var(--fg) 28%,var(--line))}
 .card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -65,7 +65,7 @@ details.menu summary::-webkit-details-marker{display:none}
 .vr{color:var(--sub);font-size:12px;margin:0;min-height:18px}
 .grip{color:var(--sub);cursor:grab;user-select:none;padding:0 2px;letter-spacing:-2px}
 .r{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
-.r .o{width:76px;flex:none;color:var(--sub)}
+.r .o{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
 .r .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r .w.none{color:var(--sub)}
 .r .t{color:var(--c);white-space:nowrap;font-size:12px}
@@ -161,13 +161,13 @@ button.lnk{border:0;background:none;color:var(--acc);padding:2px 0;font-size:12p
     <div><b id="dName" style="font-size:16px"></b> <span class="sub" id="dCat"></span><div class="sub" id="dTime"></div></div>
     <button type="button" data-close aria-label="닫기">✕</button>
   </div>
-  <div class="ostabs"><span id="dTabs"></span><button type="button" id="dAddOs" class="lnk">+ OS 추가</button></div>
+  <div class="ostabs"><span id="dTabs"></span><button type="button" id="dAddOs" class="lnk">+ 버전/OS 추가</button></div>
   <div class="dgrid">
     <div><label for="dOwner">담당자</label><input id="dOwner" maxlength="40"></div>
     <div><label for="dState">상태</label><select id="dState"></select></div>
     <div><label for="dDate">테스트일</label><input id="dDate" type="date"></div>
     <div><label for="dOs">OS</label><select id="dOs"></select></div>
-    <div><label for="dVer">버전 (모든 OS 공통)</label><input id="dVer" maxlength="40"></div>
+    <div><label for="dVer">버전 (선택한 항목만)</label><input id="dVer" maxlength="40"></div>
     <div><label for="dOld">기존 버전</label><input id="dOld" maxlength="80"></div>
     <div><label for="dNew">수정 버전</label><input id="dNew" maxlength="80"></div>
     <div class="wide"><label for="dNote">메모</label><input id="dNote" maxlength="200"></div>
@@ -235,7 +235,8 @@ button.lnk{border:0;background:none;color:var(--acc);padding:2px 0;font-size:12p
     <label for="tCat">구분 <button type="button" class="lnk" id="tNewCatB">+ 새 구분</button></label><select id="tCat"></select>
     <div id="tNewWrap" hidden><label for="tNewCat">새 구분 이름</label><input id="tNewCat" maxlength="20" placeholder="예: 네트워크" autocomplete="off"></div>
     <label for="tName">대상 *</label><input id="tName" required maxlength="60" placeholder="예: Oracle">
-    <label for="tVer">버전</label><input id="tVer" maxlength="40" placeholder="예: 19c">
+    <label for="tVer">버전 (이 항목)</label><input id="tVer" maxlength="40" placeholder="예: 19c">
+    <div class="sub" id="tHint" hidden>구분과 대상 이름은 카드 전체에, 버전과 OS는 선택한 항목에만 적용됩니다.</div>
     <div id="tOsAdd">
       <label>OS (여러 개를 고르면 한 카드로 함께 만들어집니다)</label>
       <div class="oschk">
@@ -308,13 +309,12 @@ const targets=()=>allTargets().filter(t=>!t.deleted);
 const sorted=()=>{const cl=catList(),key=new Map(allTargets().map((t,i)=>[t.id,t.order??cl.indexOf(t.cat)*1000+i]));
   return targets().map(t=>({...t,key:key.get(t.id)})).sort((a,b)=>a.key-b.key)};
 // 이름·버전이 같은 대상(OS만 다른 것)을 한 카드로 묶음
-const gKey=t=>t.cat+SEP+t.name+SEP+(t.ver||'');
+const gKey=t=>t.cat+SEP+t.name;
 const catOf=k=>k.split(SEP)[0];
 function groupsOf(list){
   const m=new Map();
-  list.forEach(t=>{const k=gKey(t);let g=m.get(k);if(!g){g={key:k,cat:t.cat,name:t.name,ver:t.ver||'',members:[]};m.set(k,g)}g.members.push(t)});
-  const rank=t=>{const i=['Unix/Linux','Windows','macOS'].indexOf(stOf(t).os);return i<0?9:i};
-  m.forEach(g=>g.members.sort((a,b)=>rank(a)-rank(b)||a.key-b.key));
+  list.forEach(t=>{const k=gKey(t);let g=m.get(k);if(!g){g={key:k,cat:t.cat,name:t.name,members:[]};m.set(k,g)}g.members.push(t)});
+  m.forEach(g=>g.members.sort((a,b)=>a.key-b.key));
   return[...m.values()].map(g=>({...g,min:Math.min(...g.members.map(x=>x.key)),max:Math.max(...g.members.map(x=>x.key))})).sort((a,b)=>a.min-b.min);
 }
 // 카드를 옮기면 그 카드의 OS 항목들만 앞뒤 카드 사이의 값으로 저장
@@ -367,16 +367,17 @@ function saveStatus(t,patch){
   status[t.id]=next;render();
   return write(()=>db.doc('status/'+t.id).set(patch));
 }
-// 구분·이름·버전은 카드 전체(모든 OS)에 함께 저장
-async function saveGroup(g,p){
-  const cat=p.cat??g.cat,name=p.name??g.name,ver=p.ver??g.ver;
-  const docs=g.members.map(t=>({id:t.id,doc:{cat,name,ver,...(t.os?{os:t.os}:{}),...(cat!==g.cat?{order:null}:{})}}));
+// 구분·이름은 카드 전체(모든 항목)에 함께 저장, 버전은 항목마다 따로
+async function saveGroup(g,p,verFor){
+  const cat=p.cat??g.cat,name=p.name??g.name;
+  const docs=g.members.map(t=>({id:t.id,doc:{cat,name,ver:verFor&&verFor.id===t.id?verFor.ver:(t.ver||''),...(t.os?{os:t.os}:{}),...(cat!==g.cat?{order:null}:{})}}));
   docs.forEach(({id,doc})=>{const x=extra.find(e=>e.id===id);if(x)Object.assign(x,doc);else extra.push({id,...doc})});
-  if(dKey===g.key)dKey=cat+SEP+name+SEP+ver;
+  if(dKey===g.key)dKey=cat+SEP+name;
   render();
   for(const {id,doc} of docs)if(!await write(()=>db.doc('targets/'+id).set(doc)))return false;
   return true;
 }
+const saveVer=(g,t,ver)=>saveGroup(g,{},{id:t.id,ver});
 function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 
 const match=t=>{
@@ -393,11 +394,11 @@ function filteredErrors(){
 
 // ---- 카드 ----
 function makeCard(){
-  const card=el('div',null,'card'),top=el('div',null,'ctop'),box=el('div'),name=el('p',null,'nm'),ver=el('p',null,'vr'),grip=el('span','⋮⋮','grip');
-  box.append(name,ver);top.append(box,grip);
+  const card=el('div',null,'card'),top=el('div',null,'ctop'),name=el('p',null,'nm'),grip=el('span','⋮⋮','grip');
+  top.append(name,grip);
   const rows=el('div'),tm=el('p',null,'tm');
   card.append(top,rows,tm);card.tabIndex=0;card.setAttribute('role','button');
-  const r={card,name,ver,grip,rows,tm,key:''};
+  const r={card,name,grip,rows,tm,key:''};
   grip.title='끌어서 순서 변경';
   card.onclick=e=>{if(e.target!==grip)openDetail(r.key)};
   card.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===card){e.preventDefault();openDetail(r.key)}};
@@ -419,16 +420,17 @@ function makeCard(){
   };
   return r;
 }
+const itemLabel=(t,v)=>{const o=OS[v.os]||'';return[t.ver,o&&o!=='-'?o:''].filter(Boolean).join(' · ')||'-'};
 const stText=(s,c)=>s==='ng'?'오류'+(c?' '+c:''):SS[s]+(c?' · 오류 '+c:'');
 function fillCard(r,g){
   r.key=g.key;
-  r.name.textContent=g.name;r.ver.textContent=g.ver;
-  r.card.setAttribute('aria-label',g.name+' '+g.ver+' 상세 열기');
+  r.name.textContent=g.name;
+  r.card.setAttribute('aria-label',g.name+' 상세 열기');
   r.grip.style.visibility=bySort?'hidden':'';
   r.rows.replaceChildren(...g.members.map(t=>{
     const v=stOf(t),c=openCount(t.id),row=el('div',null,'r st-'+v.state);
     row.title=ST[v.state];
-    row.append(el('span',null,'dot'),el('span',OS[v.os]||'-','o'),el('span',v.owner||'담당자 없음','w'+(v.owner?'':' none')),el('span',stText(v.state,c),'t'));
+    row.append(el('span',null,'dot'),el('span',itemLabel(t,v),'o'),el('span',v.owner||'담당자 없음','w'+(v.owner?'':' none')),el('span',stText(v.state,c),'t'));
     return row;
   }));
   const ms=gTime(g);r.tm.textContent=agoText(ms);r.tm.className='tm'+(ago(ms).n?' n':'');
@@ -523,12 +525,12 @@ function renderDetail(){
   if(!g){d.close();return}
   if(!g.members.some(m=>m.id===dSel))dSel=g.members[0].id;
   const t=g.members.find(m=>m.id===dSel),v={...stOf(t),ver:t.ver||''};
-  $('dName').textContent=g.name+(g.ver?' '+g.ver:'');$('dCat').textContent=g.cat;
+  $('dName').textContent=g.name;$('dCat').textContent=g.cat;
   const ms=timeOf(t);
   $('dTime').textContent=ms?'최종 수정 '+fullTime(ms)+(ago(ms).n?' ('+ago(ms).t+')':''):'수정 이력 없음';
   $('dTabs').replaceChildren(...g.members.map(m=>{
     const b=el('button',null,'ostab st-'+stOf(m).state+(m.id===dSel?' on':''));b.type='button';
-    b.append(el('span',null,'dot'),document.createTextNode(' '+(OS[stOf(m).os]||'-')));
+    b.append(el('span',null,'dot'),document.createTextNode(' '+itemLabel(m,stOf(m))));
     b.onclick=()=>{dSel=m.id;renderDetail()};return b;
   }));
   [['dOwner',v.owner],['dState',v.state],['dDate',v.date],['dOs',v.os],['dVer',v.ver],['dOld',v.oldVer],['dNew',v.newVer],['dNote',v.note]].forEach(([id,val])=>setF($(id),val));
@@ -556,16 +558,16 @@ $('dState').onchange=()=>{
   if((p.state==='ok'||p.state==='ng')&&!stOf(t).date)p.date=today();
   saveStatus(t,p);
 };
-$('dVer').onchange=()=>{const g=grpByKey.get(dKey);if(g)saveGroup(g,{ver:$('dVer').value.trim()})};
+$('dVer').onchange=()=>{const g=grpByKey.get(dKey),t=selT();if(g&&t)saveVer(g,t,$('dVer').value.trim())};
 $('dErr').onclick=()=>openError(dSel);
 $('dFix').onclick=()=>openError(dSel,null,'fix');
 $('dEdit').onclick=()=>openTarget(dSel);
 $('dPrev').onclick=()=>stepGroup(dKey,-1);
 $('dNext').onclick=()=>stepGroup(dKey,1);
 $('dAddOs').onclick=()=>{
-  const g=grpByKey.get(dKey);if(!g)return;
-  const have=new Set(g.members.map(m=>stOf(m).os)),miss=['Unix/Linux','Windows'].filter(o=>!have.has(o));
-  openTarget(null,{cat:g.cat,name:g.name,ver:g.ver,os:miss.length===1?miss:[]});
+  const g=grpByKey.get(dKey),s=selT();if(!g||!s)return;
+  const ver=s.ver||'',have=new Set(g.members.filter(m=>(m.ver||'')===ver).map(m=>stOf(m).os)),miss=['Unix/Linux','Windows'].filter(o=>!have.has(o));
+  openTarget(null,{cat:g.cat,name:g.name,ver,os:miss.length===1?miss:[]});
 };
 $('dlgD').onclose=()=>{dKey=null};
 
@@ -594,7 +596,7 @@ function openError(targetId,e,kind){
   const fix=(e?.kind||kind)==='fix';
   cur={targetId,e,fix};armed=false;
   $('formE').reset();
-  $('eTitle').textContent=nameOf(targetId)+' ['+(OS[stOf(allTargets().find(t=>t.id===targetId)||{}).os]||'-')+']'+(fix?(e?' - 수정 내역 편집':' - 수정 등록'):(e?' - 오류 편집':' - 오류 등록'));
+  $('eTitle').textContent=nameOf(targetId)+' ['+(()=>{const t=allTargets().find(x=>x.id===targetId)||{};return itemLabel(t,stOf(t))})()+']'+(fix?(e?' - 수정 내역 편집':' - 수정 등록'):(e?' - 오류 편집':' - 오류 등록'));
   $('lContent').textContent=fix?'수정 내용 *':'오류 내용 *';
   $('lMsg').textContent=fix?'수정 전 (기존 코드 / 출력 결과)':'에러 메시지 / 출력 결과';
   $('lAction').textContent=fix?'수정 후 (변경 코드 / 출력 결과)':'조치 내용';
@@ -641,7 +643,8 @@ function openTarget(id,pre){
     $('tCat').value=c;$('tName').value=pre?.name||'';$('tVer').value=pre?.ver||'';
     document.querySelectorAll('#tOsAdd input').forEach(x=>x.checked=def.includes(x.value));
   }
-  $('tDel').hidden=$('tDelAll').hidden=!t;$('tDel').textContent='이 OS 삭제';$('tDelAll').textContent='카드 전체 삭제';
+  $('tHint').hidden=!t;
+  $('tDel').hidden=$('tDelAll').hidden=!t;$('tDel').textContent='이 항목 삭제';$('tDelAll').textContent='카드 전체 삭제';
   $('dlgT').showModal();
 }
 $('addTarget').onclick=()=>openTarget(null);
@@ -655,7 +658,7 @@ $('formT').onsubmit=async ev=>{
   if(nc){cat=await ensureCat(nc);if(!cat){$('tSave').disabled=false;return}}
   if(editId){
     const t=allTargets().find(x=>x.id===editId),g=groupsOf(sorted()).find(x=>x.members.some(m=>m.id===editId)),os=$('tOs').value;
-    ok=await saveGroup(g||{key:'',members:[t],cat:t.cat,name:t.name,ver:t.ver||''},{cat,name,ver});
+    ok=await saveGroup(g||{key:'',members:[t],cat:t.cat,name:t.name},{cat,name},{id:t.id,ver});
     if(ok&&os!==stOf(t).os)saveStatus(t,{os});
   }else{
     const oss=[...document.querySelectorAll('#tOsAdd input:checked')].map(x=>x.value),list=oss.length?oss:[''];
@@ -672,11 +675,11 @@ $('formT').onsubmit=async ev=>{
   if(ok)$('dlgT').close();
 };
 $('tDel').onclick=async()=>{
-  if(tArmed!==1){tArmed=1;$('tDel').textContent='한 번 더 누르면 이 OS 삭제';$('tDelAll').textContent='카드 전체 삭제';return}
+  if(tArmed!==1){tArmed=1;$('tDel').textContent='한 번 더 누르면 이 항목 삭제';$('tDelAll').textContent='카드 전체 삭제';return}
   if(await write(()=>db.doc('targets/'+editId).set({deleted:true})))$('dlgT').close();
 };
 $('tDelAll').onclick=async()=>{
-  if(tArmed!==2){tArmed=2;$('tDelAll').textContent='한 번 더 누르면 카드 전체 삭제';$('tDel').textContent='이 OS 삭제';return}
+  if(tArmed!==2){tArmed=2;$('tDelAll').textContent='한 번 더 누르면 카드 전체 삭제';$('tDel').textContent='이 항목 삭제';return}
   const g=groupsOf(sorted()).find(x=>x.members.some(m=>m.id===editId));
   let ok=true;
   for(const m of (g?g.members:[{id:editId}]))if(!await write(()=>db.doc('targets/'+m.id).set({deleted:true}))){ok=false;break}
