@@ -151,9 +151,9 @@ dialog .chk input{width:auto;margin-right:6px}
 // ↓ Supabase 프로젝트 URL과 publishable 키를 따옴표 안에 붙여넣으세요. (secret 키는 절대 넣지 마세요)
 const SUPABASE_URL='https://fmmodlqfmizyjfhakpki.supabase.co';
 const SUPABASE_KEY='sb_publishable_jbohiq5XKvyf0u0vfyIZRA_N-znSVgu';
-const CATS=['Unix/Linux','Windows','DBMS','WEB/WAS','가상화'];
+const CATS=['Unix/Linux','Windows','DBMS','WEB/WAS','가상화','PC'];
 const BASE=[];
-const OS={'':'-','Unix/Linux':'Unix/Linux','Windows':'Windows'};
+const OS={'':'-','Unix/Linux':'Unix/Linux','Windows':'Windows','macOS':'macOS'};
 function split(text){
   const m=text.match(/\((linux|unix|windows)\)/i),rest=(m?text.replace(m[0],''):text).trim();
   const v=rest.match(/^(.*?)\s+((?:B\.)?\d.*)$/);
