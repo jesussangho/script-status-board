@@ -224,7 +224,7 @@ dialog textarea{min-height:80px}
   <div class="dgrid" style="margin-top:8px">
     <div><label for="dCat">구분</label><select id="dCat"></select></div>
     <div class="wide"><label for="dName">이름</label><input id="dName" maxlength="60"></div>
-    <div><label for="dCnt">항목 수</label><input id="dCnt" type="number" min="0" max="9999" step="1" inputmode="numeric"></div>
+    <div><label for="dCnt" id="dCntL">항목 수</label><input id="dCnt" type="number" min="0" max="9999" step="1" inputmode="numeric"></div>
     <div><label for="dOwner">담당자</label><input id="dOwner" maxlength="40"></div>
     <div><label for="dState">상태</label><select id="dState"></select></div>
     <div><label for="dDate">검토일 / 완료일</label><input id="dDate" type="date"></div>
@@ -329,7 +329,7 @@ const catList=()=>{
 };
 const sorted=()=>{
   const cl=catList(),all=items.filter(x=>x.name),key=new Map(all.map((t,i)=>[t.id,t.order??cl.indexOf(t.cat)*1000+i]));
-  return live().map(t=>({state:'todo',owner:'',date:'',cnt:'',note:'',...t,key:key.get(t.id)})).sort((a,b)=>a.key-b.key);
+  return live().map(t=>{const a=autoCnt(t.id);return{state:'todo',owner:'',date:'',cnt:'',note:'',...t,...(a==null?{}:{cnt:a,cntAuto:true}),key:key.get(t.id)}}).sort((a,b)=>a.key-b.key);
 };
 const catOf=id=>(sorted().find(t=>t.id===id)||{}).cat;
 const timeOf=t=>Math.max(times['items/'+t.id]||0,(cmp[t.id]||{}).time||0);
@@ -351,6 +351,13 @@ function cmpRows(card,tb){
     if(o.added&&o.tab===tb.idx&&!o.rm&&o.ed){const r={...o.ed,_k:o.code},a=autoKind(r);out.push({r,o,a,k:o.kind||a,add:true})}
   });
   return out;
+}
+// 항목 비교 데이터가 있으면 항목 수는 자동 집계: 모든 탭의 2027 기준 코드를 중복 없이 센다(삭제 제외)
+function autoCnt(card){
+  const c=cmp[card];if(!c||!c.tabs.length)return null;
+  const s=new Set();
+  c.tabs.forEach(tb=>cmpRows(card,tb).forEach(x=>{if(x.k!=='del')s.add(x.r.c2||x.r.c)}));
+  return s.size;
 }
 function cmpStat(card){
   const c=cmp[card];if(!c)return null;
@@ -541,6 +548,7 @@ function renderDetail(){
   $('dTime').textContent=ms?'최종 수정 '+fullTime(ms)+(ago(ms).n?' ('+ago(ms).t+')':''):'수정 이력 없음';
   [['dCat',t.cat],['dName',t.name],['dCnt',String(t.cnt??'')],['dOwner',t.owner],['dState',t.state],['dDate',t.date],['dNote',t.note]].forEach(([id,v])=>setF($(id),v));
   DF.forEach(id=>$(id).disabled=!ready);
+  $('dCnt').disabled=!ready||!!t.cntAuto;$('dCntL').textContent='항목 수'+(t.cntAuto?' (항목 비교에서 자동 집계)':'');
   renderCmp(t);
   $('dPrev').disabled=$('dNext').disabled=!ready||bySort;$('dDel').disabled=!ready;
 }
@@ -590,8 +598,11 @@ function renderCmp(t){
   const tb=c.tabs[cTab],n={old:0,new:0,chg:0,del:0};
   const list=cmpRows(t.id,tb);
   list.forEach(x=>n[x.k]++);
-  const tot=el('div','전체');tot.append(el('b',String(list.length)));
-  $('cSum').replaceChildren(tot,...['old','new','chg','del'].map(k=>{const d=el('div',KN[k],'k-'+k);d.append(el('b',String(n[k])));return d}));
+  const tile=(label,v,cls)=>{const d=el('div',label,cls||'');d.append(el('b',String(v)));return d};
+  // 2027 전체 = 기존(변경 포함) + 신규. 변경은 기존 중 내용이 달라진 항목이고, 삭제는 2027에 없는 항목
+  const tiles=[tile('2027 전체',n.old+n.chg+n.new),tile('기존 (변경 포함)',n.old+n.chg),tile('신규',n.new,'k-new'),tile('변경 (기존 중)',n.chg,'k-chg'),tile('삭제 (2027 제외)',n.del,'k-del')];
+  if(c.tabs.length>1){const d=el('div','문서 전체 · 탭 합계, 중복 코드 제거');d.append(el('b',autoCnt(t.id)+'개'));d.style.gridColumn='1/-1';tiles.push(d)}
+  $('cSum').replaceChildren(...tiles);
   const q=cQ.trim().toLowerCase();
   const rows=list.filter(x=>(cF==='all'||x.k===cF)&&(!cUn||(x.k!=='old'&&!(x.o&&x.o.rv)))&&(!q||(x.r._k+' '+x.r.c+' '+x.r.c2+' '+x.r.n+' '+x.r.n2).toLowerCase().includes(q)));
   $('cBody').replaceChildren(...(rows.length?rows.map(x=>{
