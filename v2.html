@@ -799,7 +799,20 @@ function show(docs){
     get(card).tabs.push({idx:+idx,name:arr[0].name,cols:arr[0].cols||[],rows:arr.flatMap(x=>x.rows||[])});
   });
   Object.values(m).forEach(c=>c.tabs.sort((a,b)=>a.idx-b.idx));
-  ov.forEach(o=>{const c=get(o.card);c.time=Math.max(c.time,o._t);c.ov[ovKey(o.card,o.tab,o.code)]=o});
+  // UNIX 등 Windows가 아닌 탭에서는 WIN 평가대상 열을 숨김 (Windows는 자기 탭에서 관리)
+  Object.values(m).forEach(c=>c.tabs.forEach(t=>{
+    const w=t.cols.findIndex(x=>/^win/i.test(x));
+    if(w<0||/win/i.test(t.name)||t.cols.length<2)return;
+    const n=t.cols.length,cut=v=>typeof v==='string'&&v.length===n?v.slice(0,w)+v.slice(w+1):v;
+    t.cols=t.cols.filter((_,i)=>i!==w);
+    t.rows=t.rows.map(r=>({...r,o:cut(r.o),p:cut(r.p)}));
+    t.cut=cut;
+  }));
+  ov.forEach(o=>{
+    const c=get(o.card),t=c.tabs.find(x=>x.idx===o.tab);
+    if(t&&t.cut&&o.ed)o.ed={...o.ed,o:t.cut(o.ed.o),p:t.cut(o.ed.p)};
+    c.time=Math.max(c.time,o._t);c.ov[ovKey(o.card,o.tab,o.code)]=o;
+  });
   cmp=m;
   items=it;cats=ct;logs=lg;ready=true;render();
 }
