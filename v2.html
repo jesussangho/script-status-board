@@ -151,6 +151,14 @@ dialog textarea{min-height:80px}
 .ov{display:inline-block;min-width:17px;padding:0 3px;box-sizing:border-box;text-align:center;font-size:10px;border-radius:4px;margin-right:2px;background:var(--bg);color:var(--sub)}
 .ov.y{background:var(--acc);color:var(--card)}
 .ov.d{outline:1px solid var(--run)}
+.ov.d.y::after{content:'+';font-weight:700;margin-left:1px}
+.ov.d:not(.y){text-decoration:line-through}
+.ov.d:not(.y)::after{content:'−';font-weight:700;margin-left:1px;text-decoration:none;display:inline-block}
+.rdiff{margin:6px 0 4px;padding:8px 10px;border:1px solid var(--run);border-radius:8px;font-size:12.5px;line-height:1.55;background:color-mix(in srgb,var(--run) 8%,var(--card))}
+.rdiff.same{border-color:var(--line);background:var(--bg);color:var(--sub)}
+.rdiff b{color:var(--run)}.rdiff .a{color:var(--ok);font-weight:600}.rdiff .x{color:var(--ng);font-weight:600}
+.osg .dif{color:var(--run);font-weight:700}
+.osg .badge{margin-left:6px;font-size:11px}
 .ctb td button{font-size:11px;padding:1px 8px;height:auto}
 .rvs{font-size:11px}.rvs.ok{color:var(--ok)}.rvs.todo{color:var(--run)}
 </style>
@@ -255,6 +263,7 @@ dialog textarea{min-height:80px}
 <dialog id="dlgR">
   <form id="formR">
     <b id="rTitle"></b>
+    <div id="rDiff" class="rdiff" aria-live="polite"></div>
     <div class="rgrid">
       <div><label for="rC">코드 (2026)</label><input id="rC" maxlength="30"></div>
       <div><label for="rC2">코드 (2027)</label><input id="rC2" maxlength="30"></div>
@@ -581,7 +590,11 @@ function osLabels(cols){
 }
 function flagsHtml(cols,a,b){
   const w=el('span'),lb=osLabels(cols);
-  cols.forEach((c,i)=>{const x=el('span',lb[i],'ov'+(b[i]==='1'?' y':'')+((a[i]||'0')!==(b[i]||'0')?' d':''));x.title=c;w.append(x)});
+  cols.forEach((c,i)=>{
+    const was=a[i]==='1',now=b[i]==='1',d=was!==now;
+    const x=el('span',lb[i],'ov'+(now?' y':'')+(d?' d':''));
+    x.title=c+(d?(now?': 2027부터 평가대상에 추가':': 2027에서 평가대상 제외'):(now?': 평가대상 (2026·2027 동일)':': 평가대상 아님'));
+    w.append(x)});
   return w;
 }
 function renderCmp(t){
@@ -624,7 +637,7 @@ function renderCmp(t){
   }):[(()=>{const tr=el('tr'),td=el('td','해당 항목이 없습니다.','sub');td.colSpan=6;tr.append(td);return tr})()]));
   document.querySelector('.ctb').classList.toggle('noos',!tb.cols.length);
   document.querySelector('.ctb').classList.toggle('norisk',!list.some(x=>x.r.r||x.r.r2));
-  $('cNote').textContent=(tb.cols.length?'OS 표시: '+(()=>{const lb=osLabels(tb.cols);return tb.cols.map((x,i)=>lb[i]+'='+x).join(', ')})()+' / 평가대상이 달라진 칸은 주황 테두리 / ':'')+'✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
+  $('cNote').textContent=(tb.cols.length?'OS 표시: '+(()=>{const lb=osLabels(tb.cols);return tb.cols.map((x,i)=>lb[i]+'='+x).join(', ')})()+' / 주황 테두리: 2026 대비 평가대상 변경 (+ 추가, − 제외, 칸에 마우스를 올리면 설명) / ':'')+'✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
 }
 function logOv(card,tab,key,p,prev){
   const nm=(items.find(e=>e.id===card)||{}).name||'';
@@ -647,6 +660,31 @@ async function saveOv(card,tab,key,patch){
   render();
   return write(()=>db.doc('rev/'+card+'-'+tab.idx+'-'+key).set({card,tab:tab.idx,code:key,...patch}));
 }
+function renderRDiff(){
+  if(!curR)return;
+  const cols=curR.tab.cols,v=id=>nz($(id).value),on=(grp,i)=>{const e=document.querySelector('#rOs input[data-g="'+grp+'"][data-i="'+i+'"]');return !!(e&&e.checked)};
+  const L=[],add=[],del=[];
+  const c=v('rC'),c2=v('rC2'),n=v('rN'),n2=v('rN2'),r=v('rR'),r2=v('rR2');
+  if(!c&&c2)L.push('<span class="a">2027 신규 항목</span> (2026에는 없음)');
+  else if(c&&!c2)L.push('<span class="x">2027에서 삭제된 항목</span> (2027 코드 없음)');
+  else{
+    if(c&&c2&&c!==c2)L.push('<b>코드 변경</b> '+esc(c)+' → '+esc(c2));
+    if(n&&n2&&n!==n2)L.push('<b>항목명 변경</b><br>　2026: '+esc(n)+'<br>　2027: '+esc(n2));
+    if(r!==r2&&(r||r2))L.push('<b>위험도 변경</b> '+esc(r||'-')+' → '+esc(r2||'-'));
+  }
+  cols.forEach((cn,i)=>{
+    const a=on('o',i),b=on('p',i),sp=document.querySelector('#rOs .osg [data-n="'+i+'"]');
+    if(sp){sp.classList.toggle('dif',a!==b);let bd=sp.querySelector('.badge');if(!bd){bd=el('span','','badge');sp.append(bd)}bd.textContent=a===b?'':(b?'+ 추가':'− 제외');bd.className='badge '+(b?'a':'x')}
+    if(a&&!b)del.push(cn);if(!a&&b)add.push(cn);
+  });
+  if(c&&c2){
+    if(add.length)L.push('<b>평가대상 추가</b> <span class="a">+ '+add.map(esc).join(', ')+'</span> (2026에는 해당 없음)');
+    if(del.length)L.push('<b>평가대상 제외</b> <span class="x">− '+del.map(esc).join(', ')+'</span> (2026에는 해당)');
+  }
+  const box=$('rDiff');box.classList.toggle('same',!L.length);
+  box.innerHTML=L.length?'<b>2026 → 2027 변경 내용</b><br>'+L.join('<br>'):'2026과 2027의 코드·항목명·위험도·평가대상이 같습니다.';
+}
+const esc=x=>String(x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 function openReview(card,tab,x){
   const isNew=!x,r=x?x.r:{c:'',n:'',c2:'',n2:'',o:'',p:''},o=x&&x.o||{},cols=tab.cols;
   curR={card,tab,x,key:isNew?'x'+Date.now().toString(36):r._k};
@@ -656,7 +694,7 @@ function openReview(card,tab,x){
   const g=el('div',null,'osg');g.append(el('span',''),el('b','2026'),el('b','2027'));
   cols.forEach((cn,i)=>{
     const mk=(grp,v)=>{const l=el('label'),i2=el('input');i2.type='checkbox';i2.checked=(v||'')[i]==='1';i2.dataset.g=grp;i2.dataset.i=i;l.append(i2,document.createTextNode('사용'));return l};
-    g.append(el('span',cn),mk('o',r.o),mk('p',r.p));
+    const nm=el('span',cn);nm.dataset.n=i;g.append(nm,mk('o',r.o),mk('p',r.p));
   });
   $('rOs').replaceChildren(g);$('rOsL').hidden=$('rOs').hidden=!cols.length;
   const a=autoKind(r);
@@ -667,9 +705,12 @@ function openReview(card,tab,x){
   $('rWho').value=o.who||myName()||t.owner||'';
   $('rHist').textContent=o.kind&&o.kind!==a?'구분을 직접 변경함: '+(o.kby||'-')+' '+(o.kat||''):'';
   $('rDel').hidden=isNew;$('rDel').textContent='항목 삭제';curR.armed=false;
+  renderRDiff();
   $('dlgR').showModal();
 }
 $('rKind').onchange=()=>{$('rKind').dataset.t='1'};
+$('formR').addEventListener('input',renderRDiff);
+$('formR').addEventListener('change',renderRDiff);
 $('cAddRow').onclick=()=>{const c=cmp[dSel];if(c&&c.tabs[cTab])openReview(dSel,c.tabs[cTab],null)};
 const flagStr=(grp,n)=>Array.from({length:n},(_,i)=>{const e=document.querySelector('#rOs input[data-g="'+grp+'"][data-i="'+i+'"]');return e&&e.checked?'1':'0'}).join('');
 $('formR').onsubmit=async ev=>{
