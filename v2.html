@@ -85,6 +85,7 @@ dialog::backdrop{background:#0008}
 dialog label{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
 dialog input,dialog select,dialog textarea{width:100%}
 dialog textarea{min-height:70px;resize:vertical}
+.ctb.noos th:nth-child(3),.ctb.noos td:nth-child(3),.ctb.noos col:nth-child(3){display:none}
 #dlgH{width:min(860px,96vw)}
 .hl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 .hl th,.hl td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
@@ -248,7 +249,7 @@ dialog textarea{min-height:80px}
       <div class="wide"><label for="rN">항목명 (2026)</label><input id="rN" maxlength="150"></div>
       <div class="wide"><label for="rN2">항목명 (2027)</label><input id="rN2" maxlength="150"></div>
     </div>
-    <label>평가대상</label>
+    <label id="rOsL">평가대상</label>
     <div id="rOs"></div>
     <label for="rKind">구분</label><select id="rKind"></select>
     <label for="rNote">검토 의견 (추가·변경 사유, 변경 내용)</label><textarea id="rNote" maxlength="2000"></textarea>
@@ -595,7 +596,8 @@ function renderCmp(t){
     const b=el('button','수정');b.type='button';b.disabled=!ready;b.onclick=()=>openReview(t.id,tb,x);rv.append(b);
     tr.append(code,nm,fl,kd,rv);return tr;
   }):[(()=>{const tr=el('tr'),td=el('td','해당 항목이 없습니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
-  $('cNote').textContent='OS 표시: '+(()=>{const lb=osLabels(tb.cols);return tb.cols.map((x,i)=>lb[i]+'='+x).join(', ')})()+' / 평가대상이 달라진 칸은 주황 테두리 / ✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
+  document.querySelector('.ctb').classList.toggle('noos',!tb.cols.length);
+  $('cNote').textContent=(tb.cols.length?'OS 표시: '+(()=>{const lb=osLabels(tb.cols);return tb.cols.map((x,i)=>lb[i]+'='+x).join(', ')})()+' / 평가대상이 달라진 칸은 주황 테두리 / ':'')+'✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
 }
 function logOv(card,tab,key,p,prev){
   const nm=(items.find(e=>e.id===card)||{}).name||'';
@@ -629,7 +631,7 @@ function openReview(card,tab,x){
     const mk=(grp,v)=>{const l=el('label'),i2=el('input');i2.type='checkbox';i2.checked=(v||'')[i]==='1';i2.dataset.g=grp;i2.dataset.i=i;l.append(i2,document.createTextNode('사용'));return l};
     g.append(el('span',cn),mk('o',r.o),mk('p',r.p));
   });
-  $('rOs').replaceChildren(g);
+  $('rOs').replaceChildren(g);$('rOsL').hidden=$('rOs').hidden=!cols.length;
   const a=autoKind(r);
   opts($('rKind'),Object.entries(KN).map(([v,t])=>[v,t+(v===a?' (자동)':'')]));
   $('rKind').value=(x&&x.k)||a;delete $('rKind').dataset.t;
@@ -675,7 +677,7 @@ async function parseXlsx(file){
   wb.worksheets.forEach(ws=>{
     const heads=[];
     ws.getRow(1).eachCell({includeEmpty:false},(cell,col)=>{const t=String(cell.text||'');if(t.includes('평가대상')){const m=t.match(/\(([^)]+)\)/);heads.push({col,os:m?m[1].trim():'?'})}});
-    if(!heads.length)return;
+    if(!heads.length){const h1=String(ws.getRow(1).getCell(1).text||'')+String(ws.getRow(1).getCell(3).text||'');if(!/코드/.test(h1)||ws.name==='분류')return}
     const g1=[],g2=[],seen=new Set();
     heads.forEach(h=>{if(!seen.has(h.os)&&!g2.length){seen.add(h.os);g1.push(h)}else g2.push(h)});
     const cols=g1.map(h=>h.os),rows=[];
@@ -701,7 +703,7 @@ async function buildImportXlsx(sheets,guide){
      '1. 시트 하나가 비교 탭 하나입니다. 시트 이름이 "서버-UNIX"처럼 "-"를 포함하면 "-" 뒤 글자(UNIX)가 탭 이름이 됩니다.',
      '2. 1행은 머리글입니다. A=코드(2026), B=항목명(2026), C=코드(2027), D=항목명(2027), E=구분(참고용, 화면에서 자동 판정되므로 비워도 됩니다).',
      '3. 평가대상은 "평가대상(OS명)" 머리글 열로 인식합니다. 2026년 묶음을 먼저, 빈 열 하나를 두고, 같은 OS 순서로 2027년 묶음을 적습니다.',
-     '4. 해당 OS에 평가하면 칸에 o 를 적고, 아니면 비웁니다.',
+     '4. 해당 OS에 평가하면 칸에 o 를 적고, 아니면 비웁니다. 웹·모바일 애플리케이션처럼 평가대상이 없는 문서는 평가대상 열 없이 A~D열만 작성하면 됩니다.',
      '5. 2026에만 있는 항목은 C·D를 비우고(삭제), 2027에만 있는 항목은 A·B를 비웁니다(신규).',
      '6. UNIX 탭에는 WIN 열을 넣지 않습니다. Windows는 별도 시트(탭)로 작성하세요.',
      '7. 불러오기 하면 카드의 항목 표가 이 엑셀 내용으로 바뀝니다. 화면에서 직접 수정한 내용이 있다면 먼저 "현재 항목 내려받기"로 백업하세요.'
@@ -753,7 +755,7 @@ $('cFile').onchange=async()=>{
   const card=dSel;$('cImp').disabled=true;$('cNote').textContent='엑셀을 읽는 중입니다…';
   try{
     const tabs=await parseXlsx(f);
-    if(!tabs.length){$('cNote').textContent='"평가대상" 머리글이 있는 시트를 찾지 못했습니다.';$('cImp').disabled=false;return}
+    if(!tabs.length){$('cNote').textContent='"코드" 또는 "평가대상" 머리글이 있는 시트를 찾지 못했습니다.';$('cImp').disabled=false;return}
     const old=bases.filter(b=>b.card===card);
     for(const b of old)if(!await write(()=>db.doc('base/'+card+'-'+b.tab+'-'+b.n).delete()))return;
     for(let ti=0;ti<tabs.length&&ti<9;ti++){
@@ -988,6 +990,11 @@ function show(docs){
     get(card).tabs.push({idx:+idx,name:arr[0].name,cols:arr[0].cols||[],rows:arr.flatMap(x=>x.rows||[])});
   });
   Object.values(m).forEach(c=>c.tabs.sort((a,b)=>a.idx-b.idx));
+  // 평가대상이 하나도 표시되지 않은 탭(웹·모바일 애플리케이션 등)은 평가대상 열을 숨김
+  Object.values(m).forEach(c=>c.tabs.forEach(t=>{
+    if(!t.cols.length||!t.rows.length||t.rows.some(r=>/1/.test((r.o||'')+(r.p||''))))return;
+    t.cols=[];t.rows=t.rows.map(r=>({...r,o:'',p:''}));t.cut=()=>'';
+  }));
   // UNIX 등 Windows가 아닌 탭에서는 WIN 평가대상 열을 숨김 (Windows는 자기 탭에서 관리)
   Object.values(m).forEach(c=>c.tabs.forEach(t=>{
     const w=t.cols.findIndex(x=>/^win/i.test(x));
