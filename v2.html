@@ -85,8 +85,12 @@ dialog::backdrop{background:#0008}
 dialog label{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
 dialog input,dialog select,dialog textarea{width:100%}
 dialog textarea{min-height:70px;resize:vertical}
-.ctb.noos th:nth-child(3),.ctb.noos td:nth-child(3),.ctb.noos col:nth-child(3){display:none}
-#dlgH{width:min(860px,96vw)}
+.ctb.noos th:nth-child(4),.ctb.noos td:nth-child(4),.ctb.noos col:nth-child(4){display:none}
+.ctb.norisk th:nth-child(3),.ctb.norisk td:nth-child(3),.ctb.norisk col:nth-child(3){display:none}
+.rk{text-align:center;white-space:nowrap;font-size:12.5px}
+#dlgH,#dlgI{width:min(860px,96vw)}
+.isum{display:flex;flex-direction:column;gap:3px;margin:8px 0;font-size:13px}
+.isum b{display:inline-block;min-width:84px}
 .hl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 .hl th,.hl td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
 .hl th{position:sticky;top:0;background:var(--card);color:var(--sub);font-weight:600}
@@ -194,6 +198,14 @@ dialog textarea{min-height:80px}
     <div class="btns"><button type="button" id="nSkip">이름 없이 계속</button><button class="pri" id="nOk">확인</button></div>
   </form>
 </dialog>
+<dialog id="dlgI">
+  <div class="dh"><b style="font-size:16px">엑셀 불러오기 미리보기</b><button type="button" data-close aria-label="닫기">✕</button></div>
+  <div class="sub" id="iFile" style="margin-top:4px"></div>
+  <div id="iSum" class="isum"></div>
+  <div class="hsc" style="max-height:38vh"><table class="hl"><thead><tr><th>탭</th><th>코드</th><th>구분</th><th>내용</th></tr></thead><tbody id="iBody"></tbody></table></div>
+  <div class="sub" id="iNote" style="margin-top:6px;line-height:1.5"></div>
+  <div class="btns"><span class="sp"></span><button type="button" data-close>취소</button><button type="button" id="iGo" class="pri">반영하기</button></div>
+</dialog>
 <dialog id="dlgH">
   <div class="dh"><b style="font-size:16px">수정 내역</b><button type="button" data-close aria-label="닫기">✕</button></div>
   <div class="cbar" style="margin-top:8px">
@@ -227,8 +239,8 @@ dialog textarea{min-height:80px}
       <label class="chk2"><input type="checkbox" id="cUn"> 검토 전만</label>
       <input id="cQ" placeholder="코드·항목명 검색" aria-label="항목 검색">
     </div>
-    <div class="csc"><table class="ctb"><colgroup><col style="width:78px"><col><col style="width:150px"><col style="width:84px"><col style="width:104px"></colgroup>
-      <thead><tr><th>코드</th><th>항목명 (2027 기준)</th><th>평가대상 26 → 27</th><th>구분</th><th>검토</th></tr></thead><tbody id="cBody"></tbody></table></div>
+    <div class="csc"><table class="ctb"><colgroup><col style="width:78px"><col><col style="width:64px"><col style="width:150px"><col style="width:84px"><col style="width:104px"></colgroup>
+      <thead><tr><th>코드</th><th>항목명 (2027 기준)</th><th>위험도</th><th>평가대상 26 → 27</th><th>구분</th><th>검토</th></tr></thead><tbody id="cBody"></tbody></table></div>
     <div class="sub" id="cNote"></div>
   </div>
   <div class="btns">
@@ -248,6 +260,9 @@ dialog textarea{min-height:80px}
       <div><label for="rC2">코드 (2027)</label><input id="rC2" maxlength="30"></div>
       <div class="wide"><label for="rN">항목명 (2026)</label><input id="rN" maxlength="150"></div>
       <div class="wide"><label for="rN2">항목명 (2027)</label><input id="rN2" maxlength="150"></div>
+      <div><label for="rR">위험도 (2026)</label><input id="rR" list="riskList" maxlength="10"></div>
+      <div><label for="rR2">위험도 (2027)</label><input id="rR2" list="riskList" maxlength="10"></div>
+      <datalist id="riskList"><option value="상"><option value="중"><option value="하"></datalist>
     </div>
     <label id="rOsL">평가대상</label>
     <div id="rOs"></div>
@@ -320,7 +335,7 @@ const catOf=id=>(sorted().find(t=>t.id===id)||{}).cat;
 const timeOf=t=>Math.max(times['items/'+t.id]||0,(cmp[t.id]||{}).time||0);
 const KN={old:'기존',new:'신규',chg:'변경',del:'삭제'};
 const nz=x=>String(x||'').replace(/\s+/g,' ').trim();
-const autoKind=r=>!r.c?'new':!r.c2?'del':(nz(r.n)!==nz(r.n2)||r.o!==r.p?'chg':'old');
+const autoKind=r=>!r.c?'new':!r.c2?'del':(nz(r.n)!==nz(r.n2)||nz(r.r)!==nz(r.r2)||r.o!==r.p?'chg':'old');
 const ovKey=(card,tab,code)=>card+'|'+tab+'|'+code;
 const rowCode=r=>r.c2||r.c;
 const effKind=(r,ov)=>ov&&ov.kind?ov.kind:autoKind(r);
@@ -581,7 +596,7 @@ function renderCmp(t){
   const rows=list.filter(x=>(cF==='all'||x.k===cF)&&(!cUn||(x.k!=='old'&&!(x.o&&x.o.rv)))&&(!q||(x.r._k+' '+x.r.c+' '+x.r.c2+' '+x.r.n+' '+x.r.n2).toLowerCase().includes(q)));
   $('cBody').replaceChildren(...(rows.length?rows.map(x=>{
     const {r,o,a,k}=x;
-    const tr=el('tr'),code=el('td',rowCode(r),'cd'),nm=el('td'),fl=el('td'),kd=el('td'),rv=el('td');
+    const tr=el('tr'),code=el('td',rowCode(r),'cd'),nm=el('td'),rk=el('td',(r.r&&r.r2&&nz(r.r)!==nz(r.r2))?r.r+' → '+r.r2:(r.r2||r.r||''),'rk'),fl=el('td'),kd=el('td'),rv=el('td');
     if(x.add||(o&&o.ed)){const m=el('span',' *');m.title=x.add?'직접 추가한 항목':'직접 수정한 항목';code.append(m)}
     nm.append(el('div',r.n2||r.n,'nm2'));nm.title=(r.n2||r.n)+(o&&o.note?'\n'+o.note:'');
     if(k==='chg'&&r.n&&r.n2&&nz(r.n)!==nz(r.n2))nm.append(el('div',r.n,'old'));
@@ -594,9 +609,10 @@ function renderCmp(t){
     kd.append(sel);if(o&&o.kind&&o.kind!==a){const e=el('span',' ✎');e.title='구분 직접 변경 '+(o.kby||'')+' '+(o.kat||'');kd.append(e)}
     if(k!=='old')rv.append(el('span',o&&o.rv?'검토 완료':'검토 전','rvs '+(o&&o.rv?'ok':'todo')),document.createTextNode(' '));
     const b=el('button','수정');b.type='button';b.disabled=!ready;b.onclick=()=>openReview(t.id,tb,x);rv.append(b);
-    tr.append(code,nm,fl,kd,rv);return tr;
-  }):[(()=>{const tr=el('tr'),td=el('td','해당 항목이 없습니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
+    tr.append(code,nm,rk,fl,kd,rv);return tr;
+  }):[(()=>{const tr=el('tr'),td=el('td','해당 항목이 없습니다.','sub');td.colSpan=6;tr.append(td);return tr})()]));
   document.querySelector('.ctb').classList.toggle('noos',!tb.cols.length);
+  document.querySelector('.ctb').classList.toggle('norisk',!list.some(x=>x.r.r||x.r.r2));
   $('cNote').textContent=(tb.cols.length?'OS 표시: '+(()=>{const lb=osLabels(tb.cols);return tb.cols.map((x,i)=>lb[i]+'='+x).join(', ')})()+' / 평가대상이 달라진 칸은 주황 테두리 / ':'')+'✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
 }
 function logOv(card,tab,key,p,prev){
@@ -625,7 +641,7 @@ function openReview(card,tab,x){
   curR={card,tab,x,key:isNew?'x'+Date.now().toString(36):r._k};
   $('formR').reset();
   $('rTitle').textContent=isNew?'항목 추가 ('+tab.name+')':(rowCode(r)+' 수정');
-  $('rC').value=r.c||'';$('rN').value=r.n||'';$('rC2').value=r.c2||'';$('rN2').value=r.n2||'';
+  $('rC').value=r.c||'';$('rN').value=r.n||'';$('rC2').value=r.c2||'';$('rN2').value=r.n2||'';$('rR').value=r.r||'';$('rR2').value=r.r2||'';
   const g=el('div',null,'osg');g.append(el('span',''),el('b','2026'),el('b','2027'));
   cols.forEach((cn,i)=>{
     const mk=(grp,v)=>{const l=el('label'),i2=el('input');i2.type='checkbox';i2.checked=(v||'')[i]==='1';i2.dataset.g=grp;i2.dataset.i=i;l.append(i2,document.createTextNode('사용'));return l};
@@ -648,12 +664,12 @@ const flagStr=(grp,n)=>Array.from({length:n},(_,i)=>{const e=document.querySelec
 $('formR').onsubmit=async ev=>{
   ev.preventDefault();
   const n=curR.tab.cols.length,who=$('rWho').value.trim();
-  const ed={c:nz($('rC').value),n:nz($('rN').value),c2:nz($('rC2').value),n2:nz($('rN2').value),o:flagStr('o',n),p:flagStr('p',n)};
+  const ed={c:nz($('rC').value),n:nz($('rN').value),c2:nz($('rC2').value),n2:nz($('rN2').value),r:nz($('rR').value),r2:nz($('rR2').value),o:flagStr('o',n),p:flagStr('p',n)};
   if(!ed.c&&!ed.c2){$('rHist').textContent='코드(2026 또는 2027)를 하나 이상 입력하세요.';return}
   setMyName(who);
   const o=(curR.x&&curR.x.o)||{},isNew=!curR.x;
   const orig=curR.x&&!curR.x.add?curR.tab.rows.find(b=>(b._k||rowCode(b))===curR.key):null;
-  const same=orig&&['c','n','c2','n2','o','p'].every(f=>(orig[f]||'')===ed[f]);
+  const same=orig&&['c','n','c2','n2','r','r2','o','p'].every(f=>(orig[f]||'')===ed[f]);
   const p={note:$('rNote').value.trim(),rv:$('rDone').checked,who,at:nowIso()};
   if(isNew||curR.x.add){p.added=true;p.ed=ed}else p.ed=same?null:ed;
   if($('rKind').dataset.t){const a=autoKind(ed),k=$('rKind').value;p.kind=k===a?'':k;p.kby=who;p.kat=nowIso()}
@@ -677,18 +693,26 @@ async function parseXlsx(file){
   wb.worksheets.forEach(ws=>{
     const heads=[];
     ws.getRow(1).eachCell({includeEmpty:false},(cell,col)=>{const t=String(cell.text||'');if(t.includes('평가대상')){const m=t.match(/\(([^)]+)\)/);heads.push({col,os:m?m[1].trim():'?'})}});
-    if(!heads.length){const h1=String(ws.getRow(1).getCell(1).text||'')+String(ws.getRow(1).getCell(3).text||'');if(!/코드/.test(h1)||ws.name==='분류')return}
+    if(!heads.length){const h1=[1,2,3,4].map(k=>String(ws.getRow(1).getCell(k).text||'')).join(' ');if(!/코드/.test(h1)||ws.name==='분류')return}
     const g1=[],g2=[],seen=new Set();
     heads.forEach(h=>{if(!seen.has(h.os)&&!g2.length){seen.add(h.os);g1.push(h)}else g2.push(h)});
+    // 열은 머리글 이름으로 찾음(코드/항목명/위험도). 머리글이 없으면 A~D열 순서로 읽음
+    const hd=[];ws.getRow(1).eachCell({includeEmpty:false},(cell,col)=>{const t=String(cell.text||'').replace(/\s+/g,' ').trim();if(!t.includes('평가대상'))hd.push({col,t})});
+    const pick=w=>hd.filter(h=>h.t.includes(w)).map(h=>h.col);
+    const cc=pick('코드'),nc=pick('항목명'),rc=pick('위험도');
+    const C=cc.length>=2&&nc.length>=2?{c:cc[0],n:nc[0],c2:cc[1],n2:nc[1]}:{c:1,n:2,c2:3,n2:4};
     const cols=g1.map(h=>h.os),rows=[];
     for(let r=2;r<=ws.rowCount;r++){
-      const row=ws.getRow(r),c=txt(row.getCell(1)),n=txt(row.getCell(2)),c2=txt(row.getCell(3)),n2=txt(row.getCell(4));
+      const row=ws.getRow(r),c=txt(row.getCell(C.c)),n=txt(row.getCell(C.n)),c2=txt(row.getCell(C.c2)),n2=txt(row.getCell(C.n2));
       if(!c&&!c2)continue;
       const f=(grp,name)=>{const h=grp.find(x=>x.os===name);return h&&txt(row.getCell(h.col))?'1':'0'};
-      rows.push({c,n,c2,n2,o:cols.map(x=>f(g1,x)).join(''),p:cols.map(x=>f(g2,x)).join('')});
+      const o={c,n,c2,n2};
+      if(rc.length){o.r=txt(row.getCell(rc[0]));o.r2=rc[1]?txt(row.getCell(rc[1])):''}
+      o.o=cols.map(x=>f(g1,x)).join('');o.p=cols.map(x=>f(g2,x)).join('');
+      rows.push(o);
     }
     const nm=ws.name.includes('-')?ws.name.split('-').slice(1).join('-'):ws.name;
-    out.push({name:nm.trim(),cols,rows});
+    out.push({name:nm.trim(),cols,rows,hasRisk:rc.length>0});
   });
   return out;
 }
@@ -701,26 +725,26 @@ async function buildImportXlsx(sheets,guide){
     const g=wb.addWorksheet('작성 안내');g.getColumn(1).width=100;
     ['[템플릿·가이드 항목 비교 불러오기 양식]','',
      '1. 시트 하나가 비교 탭 하나입니다. 시트 이름이 "서버-UNIX"처럼 "-"를 포함하면 "-" 뒤 글자(UNIX)가 탭 이름이 됩니다.',
-     '2. 1행은 머리글입니다. A=코드(2026), B=항목명(2026), C=코드(2027), D=항목명(2027), E=구분(참고용, 화면에서 자동 판정되므로 비워도 됩니다).',
+     '2. 1행은 머리글입니다. 열은 머리글 이름(코드·위험도·항목명)으로 찾으므로 이름은 바꾸지 마세요. 기본 순서는 A=코드(2026), B=위험도(2026), C=항목명(2026), D=코드(2027), E=위험도(2027), F=항목명(2027), G=구분(참고용, 화면에서 자동 판정되므로 비워도 됩니다). 위험도는 상/중/하 등 자유롭게 적고, 없으면 비워도 됩니다.',
      '3. 평가대상은 "평가대상(OS명)" 머리글 열로 인식합니다. 2026년 묶음을 먼저, 빈 열 하나를 두고, 같은 OS 순서로 2027년 묶음을 적습니다.',
      '4. 해당 OS에 평가하면 칸에 o 를 적고, 아니면 비웁니다.',
-     '   ※ 웹·모바일 애플리케이션처럼 평가대상(OS)이 없는 문서는 "평가대상" 머리글 열을 모두 지우고 A~E열만 작성하세요. (양식의 "웹-웹 애플리케이션" 시트가 예시입니다.) 평가대상 열이 남아 있어도 체크가 하나도 없으면 화면에서 자동으로 숨깁니다.',
-     '5. 2026에만 있는 항목은 C·D를 비우고(삭제), 2027에만 있는 항목은 A·B를 비웁니다(신규).',
+     '   ※ 웹·모바일 애플리케이션처럼 평가대상(OS)이 없는 문서는 "평가대상" 머리글 열을 모두 지우고 A~G열만 작성하세요. (양식의 "웹-웹 애플리케이션" 시트가 예시입니다.) 평가대상 열이 남아 있어도 체크가 하나도 없으면 화면에서 자동으로 숨깁니다.',
+     '5. 2026에만 있는 항목은 2027 코드·위험도·항목명(D~F열)을 비우고(삭제), 2027에만 있는 항목은 2026 코드·위험도·항목명(A~C열)을 비웁니다(신규).',
      '6. UNIX 탭에는 WIN 열을 넣지 않습니다. Windows는 별도 시트(탭)로 작성하세요.',
-     '7. 불러오기 하면 카드의 항목 표가 이 엑셀 내용으로 바뀝니다. 화면에서 직접 수정한 내용이 있다면 먼저 "현재 항목 내려받기"로 백업하세요.'
+     '7. 불러오기 하면 먼저 미리보기가 나옵니다. 현재 항목과 같은 행은 바뀌지 않고, 달라진 행(수정·추가·삭제)만 반영됩니다. 엑셀에 없는 행은 삭제되므로, 일부 행만 고치더라도 "현재 항목 내려받기"로 받은 전체 목록에서 수정해 올리세요.'
     ].forEach((t,i)=>{const c=g.getCell(i+1,1);c.value=t;c.font={name:F,size:i===0?13:10,bold:i===0};c.alignment={wrapText:true,vertical:'top'}});
   }
   sheets.forEach(sh=>{
     const ws=wb.addWorksheet(sh.sheet),n=sh.cols.length;
-    const head=['코드 (2026)','항목명 (2026)','코드 (2027)','항목명 (2027)','구분(참고)',...sh.cols.map(c=>'평가대상\n('+c+')'),'',...sh.cols.map(c=>'평가대상\n('+c+')')];
+    const head=['코드 (2026)','위험도','항목명 (2026)','코드 (2027)','위험도','항목명 (2027)','구분(참고)',...sh.cols.map(c=>'평가대상\n('+c+')'),'',...sh.cols.map(c=>'평가대상\n('+c+')')];
     ws.addRow(head);
-    sh.rows.forEach(r=>ws.addRow([r.c||'',r.n||'',r.c2||'',r.n2||'',r.k||'',...sh.cols.map((_,i)=>(r.o||'')[i]==='1'?'o':''),'',...sh.cols.map((_,i)=>(r.p||'')[i]==='1'?'o':'')]));
-    [12,44,12,44,12].forEach((w,i)=>ws.getColumn(i+1).width=w);
-    for(let i=0;i<2*n+1;i++)ws.getColumn(6+i).width=i===n?3:10;
+    sh.rows.forEach(r=>ws.addRow([r.c||'',r.r||'',r.n||'',r.c2||'',r.r2||'',r.n2||'',r.k||'',...sh.cols.map((_,i)=>(r.o||'')[i]==='1'?'o':''),'',...sh.cols.map((_,i)=>(r.p||'')[i]==='1'?'o':'')]));
+    [12,8,44,12,8,44,12].forEach((w,i)=>ws.getColumn(i+1).width=w);
+    for(let i=0;i<2*n+1;i++)ws.getColumn(8+i).width=i===n?3:10;
     ws.views=[{state:'frozen',ySplit:1}];
     ws.getRow(1).height=32;
-    ws.getRow(1).eachCell({includeEmpty:true},(c,k)=>{if(k===6+n)return;c.font={name:F,size:10,bold:true,color:{argb:'FFFFFFFF'}};c.fill=fill('FF2F4A7A');c.alignment={wrapText:true,horizontal:'center',vertical:'middle'};c.border={top:ln,left:ln,bottom:ln,right:ln}});
-    ws.eachRow((row,rn)=>{if(rn>1)row.eachCell({includeEmpty:true},(c,k)=>{if(k===6+n)return;c.font={name:F,size:10};c.border={top:ln,left:ln,bottom:ln,right:ln};if(k>=5)c.alignment={horizontal:'center'}})});
+    ws.getRow(1).eachCell({includeEmpty:true},(c,k)=>{if(k===8+n)return;c.font={name:F,size:10,bold:true,color:{argb:'FFFFFFFF'}};c.fill=fill('FF2F4A7A');c.alignment={wrapText:true,horizontal:'center',vertical:'middle'};c.border={top:ln,left:ln,bottom:ln,right:ln}});
+    ws.eachRow((row,rn)=>{if(rn>1)row.eachCell({includeEmpty:true},(c,k)=>{if(k===8+n)return;c.font={name:F,size:10};c.border={top:ln,left:ln,bottom:ln,right:ln};if(k===2||k===5||k>=7)c.alignment={horizontal:'center'}})});
   });
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -731,9 +755,9 @@ $('cTpl').onclick=async()=>{
   try{
     const a=await buildImportXlsx([
       {sheet:'서버-UNIX',cols:['AIX','HP-UX','LINUX','SOLARIS'],rows:[
-        {c:'SRV-001',n:'안전한 네트워크 모니터링 서비스 사용',c2:'SRV-001',n2:'안전한 네트워크 모니터링 서비스 사용',k:'기존',o:'1111',p:'1111'},
-        {c:'SRV-010',n:'기존 항목 예시(2026에만 있음 = 삭제)',c2:'',n2:'',k:'삭제',o:'1111',p:'0000'},
-        {c:'',n:'',c2:'SRV-180',n2:'신규 항목 예시(2027에만 있음 = 신규)',k:'신규',o:'0000',p:'1111'}]},
+        {c:'SRV-001',r:'상',n:'안전한 네트워크 모니터링 서비스 사용',c2:'SRV-001',r2:'상',n2:'안전한 네트워크 모니터링 서비스 사용',k:'기존',o:'1111',p:'1111'},
+        {c:'SRV-010',r:'중',n:'기존 항목 예시(2026에만 있음 = 삭제)',c2:'',r2:'',n2:'',k:'삭제',o:'1111',p:'0000'},
+        {c:'',r:'',n:'',c2:'SRV-180',r2:'하',n2:'신규 항목 예시(2027에만 있음 = 신규)',k:'신규',o:'0000',p:'1111'}]},
       {sheet:'웹-웹 애플리케이션',cols:[],rows:[
         {c:'WEB-001',n:'평가대상이 없는 문서 예시(평가대상 열 없음)',c2:'WEB-001',n2:'평가대상이 없는 문서 예시(평가대상 열 없음)',k:'기존',o:'',p:''},
         {c:'',n:'',c2:'WEB-099',n2:'신규 항목 예시',k:'신규',o:'',p:''}]},
@@ -754,25 +778,118 @@ $('cCur').onclick=async()=>{
   }catch(e){notice('엑셀을 만들지 못했습니다. 네트워크를 확인해 주세요.')}
   b.disabled=!ready;
 };
+// ---- 엑셀 불러오기: 현재 항목과 비교해 달라진 행만 반영 ----
+const FN={c:'코드(2026)',n:'항목명(2026)',c2:'코드(2027)',n2:'항목명(2027)',r:'위험도(2026)',r2:'위험도(2027)'};
+function diffRow(e,x,cols,ncols,risk){
+  const d=[];
+  ['c','n','c2','n2',...(risk?['r','r2']:[])].forEach(f=>{if(nz(e[f])!==nz(x[f]))d.push(FN[f]+' '+short(e[f]||'-',16)+' → '+short(x[f]||'-',16))});
+  const g=(v,k)=>k>=0&&(v||'')[k]==='1',mk=v=>v?'○':'×';
+  cols.forEach((name,i)=>{const j=ncols.indexOf(name);
+    [['o','2026'],['p','2027']].forEach(([f,y])=>{const a=g(e[f],i),b=g(x[f],j);if(a!==b)d.push(y+' '+name+' '+mk(a)+'→'+mk(b))})});
+  return d;
+}
+function planImport(card,tabs){
+  const c=cmp[card]||{tabs:[],ov:{}},used=new Set(c.tabs.map(t=>t.idx));
+  const pl={card,tabs:[],ovFix:[],drop:[],rows:[],keep:[],skipped:[],hasOld:false,changed:false,overwritten:0};
+  const names=new Set(tabs.map(t=>t.name));
+  c.tabs.forEach(t=>{if(!names.has(t.name))pl.keep.push(t.name)});
+  tabs.forEach(t=>{
+    const ex=c.tabs.find(x=>x.name===t.name);
+    let idx;
+    if(ex)idx=ex.idx;else{idx=0;while(used.has(idx))idx++;if(idx>8){pl.skipped.push(t.name);return}used.add(idx)}
+    if(ex)pl.hasOld=true;
+    if(!t.hasRisk&&ex){const m=new Map(ex.rows.map(b=>[b._k||rowCode(b),b]));t.rows=t.rows.map(r=>{const b=m.get(rowCode(r));return b&&(b.r||b.r2)?{...r,r:b.r||'',r2:b.r2||''}:r})}
+    const st={same:0,chg:0,add:0,del:0},eff=new Map();
+    if(ex)cmpRows(card,ex).forEach(x=>eff.set(x.r._k,x));
+    const seen=new Map(),keys=new Set();
+    t.rows.forEach(r=>{
+      let k=rowCode(r);const n=(seen.get(k)||0)+1;seen.set(k,n);if(n>1)k=k+'~'+n;keys.add(k);
+      const e=eff.get(k);
+      if(!e){
+        const hid=ex&&c.ov[ovKey(card,idx,k)];
+        st.add++;pl.rows.push([t.name,rowCode(r),'추가',(r.n2||r.n||'')]);
+        if(hid&&hid.rm)pl.ovFix.push({tab:idx,code:k,p:{rm:false,ed:null}});
+        return;
+      }
+      const d=diffRow(e.r,r,ex.cols,t.cols,t.hasRisk);
+      if(!d.length){st.same++;return}
+      st.chg++;pl.rows.push([t.name,rowCode(r),'수정'+(e.o&&e.o.ed&&!e.add?' (화면 수정본 덮어씀)':''),d.join(', ')]);
+      if(e.o&&e.o.ed&&!e.add){pl.overwritten++;pl.ovFix.push({tab:idx,code:k,p:{ed:null}})}
+    });
+    eff.forEach((e,k)=>{
+      if(keys.has(k))return;
+      st.del++;pl.rows.push([t.name,k,e.add?'삭제 (화면에서 추가한 항목)':'삭제',e.r.n2||e.r.n||'']);
+      if(e.add)pl.ovFix.push({tab:idx,code:k,p:{rm:true}});
+    });
+    // 저장할 묶음: 내용이 같은 묶음은 건드리지 않음
+    const oldDocs=bases.filter(b=>b.card===card&&b.tab===idx),docs=[];
+    for(let n=0;n*40<t.rows.length||(n===0&&!t.rows.length);n++){
+      const doc={card,tab:idx,n,name:t.name,cols:t.cols,rows:t.rows.slice(n*40,n*40+40)};
+      const o=oldDocs.find(b=>b.n===n);
+      docs.push({n,doc,same:!!o&&JSON.stringify([o.name,o.cols,o.rows])===JSON.stringify([doc.name,doc.cols,doc.rows])});
+    }
+    oldDocs.forEach(o=>{if(o.n>=docs.length)pl.drop.push('base/'+card+'-'+idx+'-'+o.n)});
+    const colsDiff=!!ex&&!ex.cut&&ex.cols.length&&JSON.stringify(ex.cols)!==JSON.stringify(t.cols);
+    pl.tabs.push({name:t.name,idx,isNew:!ex,st,docs,colsDiff});
+    if(!ex||st.chg||st.add||st.del||colsDiff)pl.changed=true;
+  });
+  return pl;
+}
+let curPlan=null;
+function showPlan(pl,fname){
+  curPlan=pl;
+  $('iFile').textContent=fname+' → '+((items.find(e=>e.id===pl.card)||{}).name||'');
+  $('iSum').replaceChildren(...pl.tabs.map(t=>{
+    const d=el('div');
+    d.append(el('b',t.name+(t.isNew?' (새 탭)':'')),document.createTextNode('동일 '+t.st.same+' · 수정 '+t.st.chg+' · 추가 '+t.st.add+' · 삭제 '+t.st.del+(t.colsDiff?' · 평가대상 열 구성 변경':'')));
+    return d;
+  }));
+  const rows=pl.rows.slice(0,200);
+  $('iBody').replaceChildren(...rows.map(r=>{const tr=el('tr');tr.append(el('td',r[0],'t'),el('td',r[1]),el('td',r[2],'ac'),el('td',r[3]));return tr}));
+  const notes=[];
+  if(pl.rows.length>200)notes.push('위 목록은 앞의 200건만 표시했습니다. (전체 '+pl.rows.length+'건)');
+  if(pl.keep.length)notes.push('엑셀에 없는 탭('+pl.keep.join(', ')+')은 그대로 둡니다.');
+  if(pl.skipped.length)notes.push('탭이 너무 많아 반영하지 않는 시트: '+pl.skipped.join(', '));
+  if(pl.overwritten)notes.push('화면에서 직접 고친 행 '+pl.overwritten+'건은 엑셀 값으로 덮어씁니다.');
+  if(pl.hasOld)notes.push('반영하면 이 카드의 현재 데이터를 백업 파일(.json)로 먼저 내려받습니다. 같은 행은 바뀌지 않고, 검토 완료·검토 의견은 유지됩니다.');
+  $('iNote').textContent=notes.join(' ');
+  $('iGo').disabled=!ready;
+  $('dlgI').showModal();
+}
+async function applyPlan(pl){
+  const card=pl.card,nm=(items.find(e=>e.id===card)||{}).name||'';
+  $('iGo').disabled=true;
+  if(pl.hasOld){
+    const keep=Object.fromEntries(Object.entries(latest).filter(([k,v])=>(k.startsWith('base/')||k.startsWith('rev/'))&&v.card===card));
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(keep)],{type:'application/json'}));
+    a.download=nm+'_불러오기전_백업_'+today()+'_'+new Date().toTimeString().slice(0,8).replace(/:/g,'')+'.json';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  for(const t of pl.tabs)for(const d of t.docs)if(!d.same&&!await write(()=>db.doc('base/'+card+'-'+t.idx+'-'+d.n).set(d.doc)))return false;
+  for(const o of pl.ovFix)if(!await write(()=>db.doc('rev/'+card+'-'+o.tab+'-'+o.code).set({card,tab:o.tab,code:o.code,...o.p})))return false;
+  for(const p of pl.drop)if(!await write(()=>db.doc(p).delete()))return false;
+  logEv('엑셀 불러오기',nm,pl.tabs.map(t=>t.name+' 수정 '+t.st.chg+'·추가 '+t.st.add+'·삭제 '+t.st.del+'·동일 '+t.st.same).join(' / '));
+  return true;
+}
 $('cFile').onchange=async()=>{
   const f=$('cFile').files[0];$('cFile').value='';if(!f||!dSel)return;
   const card=dSel;$('cImp').disabled=true;$('cNote').textContent='엑셀을 읽는 중입니다…';
   try{
     const tabs=await parseXlsx(f);
-    if(!tabs.length){$('cNote').textContent='"코드" 또는 "평가대상" 머리글이 있는 시트를 찾지 못했습니다.';$('cImp').disabled=false;return}
-    const old=bases.filter(b=>b.card===card);
-    for(const b of old)if(!await write(()=>db.doc('base/'+card+'-'+b.tab+'-'+b.n).delete()))return;
-    for(let ti=0;ti<tabs.length&&ti<9;ti++){
-      const t=tabs[ti];
-      for(let n=0;n*40<t.rows.length;n++){
-        const doc={card,tab:ti,n,name:t.name,cols:t.cols,rows:t.rows.slice(n*40,n*40+40)};
-        if(!await write(()=>db.doc('base/'+card+'-'+ti+'-'+n).set(doc)))return;
-      }
-    }
-    cTab=0;$('cNote').textContent=tabs.map(t=>t.name+' '+t.rows.length+'건').join(', ')+' 불러왔습니다.';
-    logEv('엑셀 불러오기',(items.find(e=>e.id===card)||{}).name,tabs.map(t=>t.name+' '+t.rows.length+'건').join(', ')+' (기존 기준 항목 교체)');
+    if(!tabs.length){$('cNote').textContent='"코드" 또는 "평가대상" 머리글이 있는 시트를 찾지 못했습니다.';$('cImp').disabled=!ready;return}
+    const pl=planImport(card,tabs);
+    if(!pl.changed){$('cNote').textContent='현재 항목과 같아서 바꿀 내용이 없습니다. ('+pl.tabs.map(t=>t.name+' '+t.st.same+'건').join(', ')+' 동일)';$('cImp').disabled=!ready;return}
+    $('cNote').textContent='';
+    showPlan(pl,f.name);
   }catch(e){$('cNote').textContent='엑셀을 읽지 못했습니다. 양식(1행 머리글, A~D열 코드·항목명)을 확인해 주세요.'}
   $('cImp').disabled=!ready;
+};
+$('iGo').onclick=async()=>{
+  const pl=curPlan;if(!pl)return;
+  const ok=await applyPlan(pl);
+  $('dlgI').close();curPlan=null;
+  if(ok){cTab=0;$('cNote').textContent=pl.tabs.map(t=>t.name+' 수정 '+t.st.chg+' · 추가 '+t.st.add+' · 삭제 '+t.st.del+' · 동일 '+t.st.same).join(' / ')+' 반영했습니다.'}
 };
 $('dPrev').onclick=()=>stepItem(dSel,-1);
 $('dNext').onclick=()=>stepItem(dSel,1);
@@ -913,13 +1030,13 @@ $('xlsx').onclick=async()=>{
     });
     ws.autoFilter={from:{row:3,column:1},to:{row:3+rows.length,column:cols.length}};
     const ws2=wb.addWorksheet('항목 비교',{views:[{state:'frozen',ySplit:1}]});
-    const c2=[['No',6,1],['구분',12,1],['문서',24],['탭',10,1],['코드',12,1],['항목명(2026)',36],['항목명(2027)',36],['평가대상(2026)',16,1],['평가대상(2027)',16,1],['자동 판정',10,1],['최종 구분',10,1],['직접 변경',10,1],['검토',10,1],['검토 의견',40],['등록자',12,1],['수정일',17,1]];
+    const c2=[['No',6,1],['구분',12,1],['문서',24],['탭',10,1],['코드',12,1],['항목명(2026)',36],['항목명(2027)',36],['위험도(2026)',10,1],['위험도(2027)',10,1],['평가대상(2026)',16,1],['평가대상(2027)',16,1],['자동 판정',10,1],['최종 구분',10,1],['직접 변경',10,1],['검토',10,1],['검토 의견',40],['등록자',12,1],['수정일',17,1]];
     ws2.columns=c2.map(c=>({width:c[1]}));
     const r2=[];
     sorted().forEach(t=>{const c=cmp[t.id];if(!c)return;c.tabs.forEach(tb=>cmpRows(t.id,tb).forEach(({r,o:ov,a,k})=>{
       const o=ov||{};
       const fl=x=>tb.cols.filter((_,i)=>(x||'')[i]==='1').join('/');
-      r2.push([r2.length+1,t.cat,t.name,tb.name,rowCode(r),r.n,r.n2,fl(r.o),fl(r.p),KN[a],KN[k],k!==a?'O':'',k==='old'?'':(o.rv?'완료':'검토 전'),o.note||'',o.who||'',o.at||'']);
+      r2.push([r2.length+1,t.cat,t.name,tb.name,rowCode(r),r.n,r.n2,r.r||'',r.r2||'',fl(r.o),fl(r.p),KN[a],KN[k],k!==a?'O':'',k==='old'?'':(o.rv?'완료':'검토 전'),o.note||'',o.who||'',o.at||'']);
     }))});
     [c2.map(c=>c[0]),...r2].forEach((r,n)=>{const row=ws2.getRow(n+1);c2.forEach((c,k)=>{const cell=row.getCell(k+1),head=n===0;cell.value=r[k]??'';
       cell.font={name:FONT,size:10,bold:head,color:{argb:head?'FFFFFFFF':'FF1B1F24'}};cell.border={top:line,left:line,bottom:line,right:line};
@@ -1014,7 +1131,7 @@ function show(docs){
     c.time=Math.max(c.time,o._t);c.ov[ovKey(o.card,o.tab,o.code)]=o;
   });
   cmp=m;
-  hs.sort((a,b)=>b.t-a.t);hist=hs;
+  bases=bs;hs.sort((a,b)=>b.t-a.t);hist=hs;
   // 내역 기능 이전에 저장된 비교 항목 검토 기록(수정자·시각이 남아 있는 것)을 함께 보여줌
   const t0=hs.length?hs[hs.length-1].t:Infinity;
   legacy=ov.filter(o=>o._t<t0).map(o=>{
