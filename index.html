@@ -9,95 +9,189 @@
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--sub:#667080;--line:#e2e5ea;--acc:#2457d6;--ok:#17803d;--ng:#c22f2f;--run:#a86400}
 @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1d2025;--fg:#e8eaed;--sub:#9aa3b0;--line:#30353d;--acc:#7ea2ff;--ok:#55c77b;--ng:#ff7b7b;--run:#e7aa4a}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,"Malgun Gothic",sans-serif}
 main{max-width:1750px;margin:0 auto;padding:20px 16px 60px}
 h1{font-size:20px;margin:0 0 4px}
 .sub{color:var(--sub);font-size:13px}
-input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
-button{cursor:pointer}
+a{color:var(--acc)}
+input,select,textarea,button,summary{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+button,summary{cursor:pointer}
 button.pri{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
 :disabled{opacity:.55;cursor:default}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<main>
-<style>
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:14px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
-.stat b{display:block;font-size:22px}
-.tabs,.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
-.tabs button.on{border-color:var(--acc);color:var(--acc);font-weight:700}
-.bar .sp{flex:1}
-#notice{display:none;border:1px solid var(--run);border-radius:8px;padding:8px 12px;margin:10px 0}
-</style>
-<h1>점검 스크립트 테스트 현황</h1>
-<div class="sub">담당자·상태를 입력하면 바로 저장됩니다. 누구나 보고 수정할 수 있는 페이지입니다. IP, 계정, 비밀번호, 고객사명은 적지 마세요.</div>
-<div id="notice" role="status"></div>
-<div class="stats" id="stats"></div>
-<div class="tabs">
-  <button id="tabT" class="on">테스트 현황</button>
-  <button id="tabE">오류·수정 현황</button>
-</div>
-<div class="bar">
-  <select id="fCat" aria-label="구분"></select>
-  <select id="fState" aria-label="상태"></select>
-  <input id="fText" placeholder="대상·담당자·오류 검색" aria-label="검색">
-  <span class="sp"></span>
-  <button id="delCat" hidden></button>
-  <button id="resetOrder" hidden>순서 초기화</button>
-  <button id="clearBtn">초기화</button>
-  <button id="wipeBtn">전체 초기화</button>
-  <button id="addTarget">+ 대상 추가</button>
-  <button id="restore" hidden>삭제 대상 복원</button>
-  <button id="exp" hidden>백업</button>
-  <button id="imp" hidden>복구</button><input id="impFile" type="file" accept=".json" multiple hidden>
-  <button id="xlsx">엑셀 내려받기</button>
-</div>
-
-<style>
-.wrap{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
-table{border-collapse:collapse;width:100%}
-th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-size:12px;color:var(--sub);white-space:nowrap}
-tr:last-child td{border-bottom:0}
-td input{width:100%;min-width:90px}
 .s-run{color:var(--run);border-color:var(--run)}
 .s-ok{color:var(--ok);border-color:var(--ok)}
 .s-ng{color:var(--ng);border-color:var(--ng)}
 .nowrap{white-space:nowrap}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere;min-width:220px}
-.grip{cursor:grab;color:var(--sub);padding:0 4px;user-select:none}
-.ord button{padding:1px 6px;margin-left:2px}
-tr.over td{background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .empty{padding:24px;text-align:center;color:var(--sub)}
+#notice{display:none;border:1px solid var(--run);border-radius:8px;padding:8px 12px;margin:10px 0}
+
+.sum{margin:14px 0 10px}
+.seg{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line)}
+.seg i{display:block}
+.sg-ok{background:var(--ok)}.sg-ng{background:var(--ng)}.sg-run{background:var(--run)}.sg-todo{background:transparent}
+.sumtxt{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--sub);margin-top:6px;align-items:center}
+.sumtxt b{color:var(--fg)}
+.tabs,.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.tabs button.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+.bar .sp{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:999px;padding:3px 13px;font-size:13px}
+.chip.on{background:color-mix(in srgb,var(--acc) 14%,var(--card));border-color:var(--acc);color:var(--acc);font-weight:600}
+.chip.add{border-style:dashed;color:var(--sub)}
+button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+details.menu{position:relative}
+details.menu summary{list-style:none;user-select:none}
+details.menu summary::-webkit-details-marker{display:none}
+.pop{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:2px;min-width:210px;box-shadow:0 6px 20px #0003}
+.pop button{border:0;text-align:left;padding:7px 10px;width:100%}
+.pop button:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+
+.grp{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px}
+.grp b{font-size:14px}.grp small{color:var(--sub);margin-left:8px;font-size:12px}
+.grp button{font-size:12px;padding:2px 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.card:hover{border-color:color-mix(in srgb,var(--fg) 28%,var(--line))}
+.card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card.drag{opacity:.4}
+.card.before{box-shadow:-4px 0 0 var(--acc)}
+.card.after{box-shadow:4px 0 0 var(--acc)}
+.ctop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.nm{font-weight:600;font-size:15px;margin:0;overflow-wrap:anywhere}
+.vr{color:var(--sub);font-size:12px;margin:0;min-height:18px}
+.grip{color:var(--sub);cursor:grab;user-select:none;padding:0 2px;letter-spacing:-2px}
+.r{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.r .o{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
+.r .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .w.none{color:var(--sub)}
+.r .t{color:var(--c);white-space:nowrap;font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,var(--sub));flex:none}
+.st-ok{--c:var(--ok)}.st-run{--c:var(--run)}.st-ng{--c:var(--ng)}.st-todo{--c:color-mix(in srgb,var(--sub) 55%,var(--card))}
+.r.st-todo .t,.lg.st-todo{color:var(--sub)}
+.tm{font-size:11px;color:var(--sub);margin:8px 0 0}.tm.n{color:var(--acc)}
+
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--sub);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+
+dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;width:min(560px,94vw);padding:16px;max-height:92vh;overflow:auto}
+dialog::backdrop{background:#0008}
+dialog label{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
+dialog input,dialog select,dialog textarea{width:100%}
+dialog textarea{min-height:70px;resize:vertical}
+.btns{display:flex;gap:6px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.btns .sp{flex:1}
+dialog label.chk{font-size:14px;color:var(--fg);margin:8px 0}
+dialog .chk input{width:auto;margin-right:6px}
+.oschk{display:flex;flex-wrap:wrap;gap:4px 16px}
+button.lnk{border:0;background:none;color:var(--acc);padding:2px 0;font-size:12px}
+#dlgD{width:min(720px,96vw)}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ostabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px;align-items:center}
+#dTabs{display:contents}
+.ostab{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 14px}
+.ostab.on{border-color:var(--acc);color:var(--acc);font-weight:600;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px}
+.dgrid .wide{grid-column:1/-1}
+.dsec{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.dsec .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.dsec .top b{flex:1}
+.erow{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.erow .tag{border:1px solid;border-radius:10px;padding:0 8px;font-size:11px;flex:none}
+.erow .etx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.erow .est{color:var(--sub);font-size:12px;white-space:nowrap}
 </style>
-<div class="wrap" id="viewT">
-  <table>
-    <thead><tr><th rowspan="2">순서</th><th rowspan="2">구분</th><th rowspan="2">OS</th><th rowspan="2">대상</th><th rowspan="2">버전</th><th rowspan="2">담당자</th><th rowspan="2">상태</th><th rowspan="2">테스트일</th><th colspan="3">비고</th><th rowspan="2">오류 / 수정</th></tr>
-      <tr><th>기존 버전</th><th>수정 버전</th><th>메모</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
+</head>
+<body>
+<main>
+<h1>점검 스크립트 테스트 현황</h1>
+<div class="sub">담당자·상태를 입력하면 바로 저장됩니다. 누구나 보고 수정할 수 있는 페이지입니다. IP, 계정, 비밀번호, 고객사명은 적지 마세요. · <a href="v2.html">템플릿·가이드 현황</a></div>
+<div id="notice" role="status"></div>
+<div class="sum">
+  <div class="seg" id="segs" role="img"></div>
+  <div class="sumtxt" id="sumTxt"></div>
+</div>
+<div class="tabs">
+  <button id="tabT" class="on">테스트 현황</button>
+  <button id="tabE">오류·수정 현황</button>
+</div>
+<div class="bar"><div class="chips" id="chips"></div></div>
+<div class="bar">
+  <input id="fText" placeholder="대상·담당자·오류 검색" aria-label="검색">
+  <select id="fState" aria-label="상태"></select>
+  <button id="sortB" aria-pressed="false">최근 수정순</button>
+  <span class="sp"></span>
+  <button id="addTarget" class="pri">+ 대상 추가</button>
+  <button id="xlsx">엑셀 내려받기</button>
+  <details class="menu" id="menu">
+    <summary>관리 ▾</summary>
+    <div class="pop">
+      <button id="delCat" hidden></button>
+      <button id="resetOrder" hidden>순서 초기화</button>
+      <button id="restore" hidden>삭제 대상 복원</button>
+      <button id="clearBtn">초기화</button>
+      <button id="wipeBtn">전체 초기화</button>
+      <hr>
+      <button id="exp" hidden>백업</button>
+      <button id="imp" hidden>복구</button><input id="impFile" type="file" accept=".json" multiple hidden>
+    </div>
+  </details>
+</div>
+
+<div id="viewT">
+  <div id="sections"></div>
+  <div class="empty" id="noT" hidden>조건에 맞는 대상이 없습니다.</div>
 </div>
 <div class="wrap" id="viewE" hidden>
   <table>
     <thead><tr><th>구분</th><th>대상</th><th>점검항목</th><th>내용</th><th>조치 내용</th><th>조치상태</th><th>등록</th><th></th></tr></thead>
     <tbody id="errs"></tbody>
   </table>
-  <div class="empty" id="noErr">등록된 오류·수정 내역이 없습니다. 테스트 현황의 "+ 오류", "+ 수정" 버튼으로 등록하세요.</div>
+  <div class="empty" id="noErr">등록된 오류·수정 내역이 없습니다. 카드를 눌러 "+ 오류", "+ 수정" 버튼으로 등록하세요.</div>
 </div>
 
-<style>
-dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;width:min(560px,94vw);padding:16px}
-dialog::backdrop{background:#0008}
-dialog label{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
-dialog input,dialog select,dialog textarea{width:100%}
-dialog textarea{min-height:70px;resize:vertical}
-.btns{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
-.btns .sp{flex:1}
-dialog label.chk{font-size:14px;color:var(--fg);margin:8px 0}
-dialog .chk input{width:auto;margin-right:6px}
-</style>
+<dialog id="dlgD">
+  <div class="dh">
+    <div><b id="dName" style="font-size:16px"></b> <span class="sub" id="dCat"></span><div class="sub" id="dTime"></div></div>
+    <button type="button" data-close aria-label="닫기">✕</button>
+  </div>
+  <div class="ostabs"><span id="dTabs"></span><button type="button" id="dAddOs" class="lnk">+ 버전/OS 추가</button></div>
+  <div class="dgrid">
+    <div><label for="dOwner">담당자</label><input id="dOwner" maxlength="40"></div>
+    <div><label for="dState">상태</label><select id="dState"></select></div>
+    <div><label for="dDate">테스트일</label><input id="dDate" type="date"></div>
+    <div><label for="dOs">OS</label><select id="dOs"></select></div>
+    <div><label for="dVer">버전 (선택한 항목만)</label><input id="dVer" maxlength="40"></div>
+    <div><label for="dOld">기존 스크립트 버전</label><input id="dOld" maxlength="80"></div>
+    <div><label for="dNew">수정 스크립트 버전</label><input id="dNew" maxlength="80"></div>
+    <div class="wide"><label for="dNote">메모</label><input id="dNote" maxlength="200"></div>
+  </div>
+  <div class="dsec">
+    <div class="top"><b>오류·수정 (선택한 OS)</b><button type="button" id="dErr">+ 오류</button><button type="button" id="dFix">+ 수정</button></div>
+    <div id="dErrs"></div>
+  </div>
+  <div class="btns">
+    <button type="button" id="dPrev" title="같은 구분 안에서 앞으로">← 앞으로</button>
+    <button type="button" id="dNext" title="같은 구분 안에서 뒤로">뒤로 →</button>
+    <span class="sp"></span>
+    <button type="button" id="dEdit">대상 수정 / 삭제</button>
+    <button type="button" data-close>닫기</button>
+  </div>
+</dialog>
+<dialog id="dlgCat">
+  <form id="formCat">
+    <b>구분 추가</b>
+    <label for="catName">구분 이름 *</label><input id="catName" required maxlength="20" placeholder="예: 네트워크" autocomplete="off">
+    <div class="sub">모든 팀원 화면의 구분 목록에 추가됩니다.</div>
+    <div class="btns"><button type="button" data-close>취소</button><button class="pri" id="catSave">추가</button></div>
+  </form>
+</dialog>
 <dialog id="dlgE">
   <form id="formE">
     <b id="eTitle"></b>
@@ -119,7 +213,7 @@ dialog .chk input{width:auto;margin-right:6px}
     <div class="sub" id="cScope"></div>
     <label class="chk"><input type="checkbox" id="cState"> 상태 (미착수로 변경, 테스트일 삭제)</label>
     <label class="chk"><input type="checkbox" id="cOwner"> 담당자 (이름 삭제)</label>
-    <label class="chk"><input type="checkbox" id="cNote"> 비고 (기존 버전, 수정 버전, 메모)</label>
+    <label class="chk"><input type="checkbox" id="cNote"> 비고 (기존 스크립트 버전, 수정 스크립트 버전, 메모)</label>
     <label class="chk"><input type="checkbox" id="cErr"> 오류 (등록된 오류 삭제)</label>
     <div class="sub">OS, 대상, 버전은 그대로 둡니다. 담당자는 체크한 경우에만 지웁니다. 지우기 전에 백업 파일(.json)을 자동으로 내려받으며, "복구" 버튼으로 되돌릴 수 있습니다.</div>
     <div class="btns"><button type="button" data-close>취소</button><button class="pri" id="cRun" disabled>초기화</button></div>
@@ -128,7 +222,7 @@ dialog .chk input{width:auto;margin-right:6px}
 <dialog id="dlgW">
   <form id="formW">
     <b>전체 초기화</b>
-    <div class="sub">모든 입력(담당자, 상태, 테스트일, 비고, 오류)과 대상 변경(추가, 삭제, 이름·버전·OS 수정, 순서)을 지우고 처음 목록으로 되돌립니다. 모든 사용자 화면에 적용됩니다.</div>
+    <div class="sub">모든 입력(담당자, 상태, 테스트일, 비고, 오류)과 대상 변경(추가, 삭제, 이름·버전·OS 수정, 순서, 추가한 구분)을 지우고 처음 목록으로 되돌립니다. 모든 사용자 화면에 적용됩니다.</div>
     <div class="sub" id="wScope"></div>
     <label for="wText">계속하려면 <b>전체초기화</b>를 입력하세요.</label><input id="wText" autocomplete="off">
     <div class="sub">지우기 전에 백업 파일(.json)을 자동으로 내려받으며, "복구" 버튼으로 되돌릴 수 있습니다.</div>
@@ -138,17 +232,26 @@ dialog .chk input{width:auto;margin-right:6px}
 <dialog id="dlgT">
   <form id="formT">
     <b id="tTitle">대상 추가</b>
-    <label for="tCat">구분</label><select id="tCat"></select>
+    <label for="tCat">구분 <button type="button" class="lnk" id="tNewCatB">+ 새 구분</button></label><select id="tCat"></select>
+    <div id="tNewWrap" hidden><label for="tNewCat">새 구분 이름</label><input id="tNewCat" maxlength="20" placeholder="예: 네트워크" autocomplete="off"></div>
     <label for="tName">대상 *</label><input id="tName" required maxlength="60" placeholder="예: Oracle">
-    <label for="tVer">버전</label><input id="tVer" maxlength="40" placeholder="예: 19c">
-    <label for="tOs">OS</label><select id="tOs"></select>
-    <div class="btns"><button type="button" id="tDel">삭제</button><span class="sp"></span><button type="button" data-close>취소</button><button class="pri">저장</button></div>
+    <label for="tVer">버전 (이 항목)</label><input id="tVer" maxlength="40" placeholder="예: 19c">
+    <div class="sub" id="tHint" hidden>구분과 대상 이름은 카드 전체에, 버전과 OS는 선택한 항목에만 적용됩니다.</div>
+    <div id="tOsAdd">
+      <label>OS (여러 개를 고르면 한 카드로 함께 만들어집니다)</label>
+      <div class="oschk">
+        <label class="chk"><input type="checkbox" value="Unix/Linux"> Unix/Linux</label>
+        <label class="chk"><input type="checkbox" value="Windows"> Windows</label>
+        <label class="chk"><input type="checkbox" value="macOS"> macOS</label>
+      </div>
+    </div>
+    <div id="tOsEdit" hidden><label for="tOs">OS (선택한 OS만 바뀝니다)</label><select id="tOs"></select></div>
+    <div class="btns"><button type="button" id="tDel">이 OS 삭제</button><button type="button" id="tDelAll">카드 전체 삭제</button><span class="sp"></span><button type="button" data-close>취소</button><button class="pri" id="tSave">저장</button></div>
   </form>
 </dialog>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-// ↓ Supabase 프로젝트 URL과 publishable 키를 따옴표 안에 붙여넣으세요. (secret 키는 절대 넣지 마세요)
 const SUPABASE_URL='https://fmmodlqfmizyjfhakpki.supabase.co';
 const SUPABASE_KEY='sb_publishable_jbohiq5XKvyf0u0vfyIZRA_N-znSVgu';
 const CATS=['Unix/Linux','Windows','DBMS','WEB/WAS','가상화','PC'];
@@ -181,144 +284,209 @@ add(CATS[3],'jboss','JBoss(WildFly) (Linux)');
 add(CATS[4],'esxi7','ESXi 7');add(CATS[4],'esxi8','ESXi 8');
 
 const ST={todo:'미착수',run:'진행중',ok:'완료(정상)',ng:'완료(오류)'};
+const SS={todo:'미착수',run:'진행중',ok:'완료',ng:'오류'};
 const ES={open:'미조치',fixing:'수정중',fixed:'수정완료',verified:'재확인 완료'};
+const SEP='\u0001';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const opts=(sel,list)=>{sel.replaceChildren(...list.map(([v,t])=>{const o=el('option',t);o.value=v;return o}))};
+const pad=n=>String(n).padStart(2,'0');
 
-let db=null,ready=false,armedCat='',tab='T';
-let status={},errors=[],extra=[];
-const rowMap=new Map();
+let db=null,ready=false,armedCat='',tab='T',curCat='',bySort=false;
+let status={},errors=[],extra=[],cats=[],times={};
+let dragKey=null,pending=false,grpByKey=new Map(),dKey=null,dSel=null;
+const cardMap=new Map();
+
+// 구분: 기본 목록 + 팀원이 추가한 구분(targets/cat… 문서, catName 필드) + 혹시 목록에 없는 구분을 쓰는 대상
+const catList=()=>{
+  const r=[...CATS],seen=new Set(r);
+  [...cats].filter(c=>!c.deleted&&c.catName).sort((a,b)=>(a.created||0)-(b.created||0)).forEach(c=>{if(!seen.has(c.catName)){seen.add(c.catName);r.push(c.catName)}});
+  targets().forEach(t=>{if(t.cat&&!seen.has(t.cat)){seen.add(t.cat);r.push(t.cat)}});
+  return r;
+};
 const allTargets=()=>{const m=new Map(BASE.map(t=>[t.id,t]));extra.forEach(x=>m.set(x.id,{...m.get(x.id),...x,...(x.name!==undefined&&x.ver===undefined?split(x.name):{})}));return[...m.values()].filter(t=>t.name)};
 const targets=()=>allTargets().filter(t=>!t.deleted);
-const sorted=()=>{const key=new Map(allTargets().map((t,i)=>[t.id,t.order??CATS.indexOf(t.cat)*1000+i]));
+const sorted=()=>{const cl=catList(),key=new Map(allTargets().map((t,i)=>[t.id,t.order??cl.indexOf(t.cat)*1000+i]));
   return targets().map(t=>({...t,key:key.get(t.id)})).sort((a,b)=>a.key-b.key)};
-// 옮긴 행 하나만 저장: 앞뒤 행의 중간값을 순서로 지정
-function move(id,refId,after){
-  if(!ready||id===refId)return;
-  const me=allTargets().find(t=>t.id===id),list=sorted().filter(t=>t.id!==id),i=list.findIndex(t=>t.id===refId);
-  if(!me||i<0)return;
-  const pos=after?i+1:i,p=list[pos-1],n=list[pos];
-  const order=p&&n?(p.key+n.key)/2:p?p.key+1:n.key-1;
-  const x=extra.find(e=>e.id===id);
-  if(x)x.order=order;else extra.push({id,order});
-  render();
-  write(()=>db.doc('targets/'+id).set({order}));
+// 이름·버전이 같은 대상(OS만 다른 것)을 한 카드로 묶음
+const gKey=t=>t.cat+SEP+t.name;
+const catOf=k=>k.split(SEP)[0];
+function groupsOf(list){
+  const m=new Map();
+  list.forEach(t=>{const k=gKey(t);let g=m.get(k);if(!g){g={key:k,cat:t.cat,name:t.name,members:[]};m.set(k,g)}g.members.push(t)});
+  m.forEach(g=>g.members.sort((a,b)=>a.key-b.key));
+  return[...m.values()].map(g=>({...g,min:Math.min(...g.members.map(x=>x.key)),max:Math.max(...g.members.map(x=>x.key))})).sort((a,b)=>a.min-b.min);
 }
-const step=(id,d)=>{const l=filteredTargets(),n=l[l.findIndex(t=>t.id===id)+d];if(n)move(id,n.id,d>0)};
-let dragId=null;
+// 카드를 옮기면 그 카드의 OS 항목들만 앞뒤 카드 사이의 값으로 저장
+function moveGroup(srcKey,refKey,after){
+  if(!ready||srcKey===refKey)return;
+  const gs=groupsOf(sorted()),src=gs.find(g=>g.key===srcKey);
+  const list=gs.filter(g=>g.key!==srcKey),i=list.findIndex(g=>g.key===refKey);
+  if(!src||i<0)return;
+  const pos=after?i+1:i,p=list[pos-1],n=list[pos],m=src.members.length;
+  let lo,hi;
+  if(p&&n){lo=p.max;hi=n.min}else if(p){lo=p.max;hi=lo+m+1}else{hi=n.min;lo=hi-m-1}
+  const jobs=src.members.map((t,j)=>{
+    const order=lo+(hi-lo)*(j+1)/(m+1),x=extra.find(e=>e.id===t.id);
+    if(x)x.order=order;else extra.push({id:t.id,order});
+    return[t.id,order];
+  });
+  render();
+  (async()=>{for(const [id,order] of jobs)if(!await write(()=>db.doc('targets/'+id).set({order})))break})();
+}
+function stepGroup(key,d){
+  const cat=catOf(key),gs=groupsOf(sorted().filter(match)).filter(g=>g.cat===cat),i=gs.findIndex(g=>g.key===key),n=gs[i+d];
+  if(i>=0&&n)moveGroup(key,n.key,d>0);
+}
 const stOf=t=>({owner:'',state:t.def||'todo',date:'',oldVer:'',newVer:'',note:'',os:t.os||(t.cat==='Windows'?'Windows':t.cat==='Unix/Linux'?'Unix/Linux':''),...status[t.id]});
 const openCount=id=>errors.filter(e=>e.target===id&&e.kind!=='fix'&&e.state!=='verified').length;
 const label=t=>[t.name,t.ver].filter(Boolean).join(' ')+(t.cat==='DBMS'||t.cat==='WEB/WAS'?' ('+(stOf(t).os||'-')+')':'');
 const nameOf=id=>{const t=allTargets().find(t=>t.id===id);return t?label(t):id};
+
+// 수정 일시: 그 대상의 상태, 대상 정보, 오류·수정 문서 중 가장 최근 시각
+const timeOf=t=>Math.max(0,times['status/'+t.id]||0,times['targets/'+t.id]||0,...errors.filter(e=>e.target===t.id).map(e=>times['errors/'+e.id]||0));
+const gTime=g=>Math.max(0,...g.members.map(timeOf));
+function ago(ms){
+  if(!ms)return{t:'',n:false};
+  const d=new Date(ms),now=new Date(),m=Math.floor((now-d)/60000);
+  if(m<1)return{t:'방금',n:true};
+  if(m<60)return{t:m+'분 전',n:true};
+  if(m<1440&&d.toDateString()===now.toDateString())return{t:Math.floor(m/60)+'시간 전',n:true};
+  return{t:pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()),n:false};
+}
+const agoText=ms=>{if(!ms)return'수정 이력 없음';const a=ago(ms);return a.t==='방금'?'방금 수정':'수정 '+a.t};
+const fullTime=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 
 function notice(msg){const n=$('notice');n.textContent=msg||'';n.style.display=msg?'block':'none'}
 async function write(fn){
   try{await fn();notice('');return true}
   catch(e){notice('저장하지 못했습니다. 네트워크를 확인한 뒤 다시 입력해 주세요.');render();return false}
 }
-
 function saveStatus(t,patch){
   const next={...stOf(t),...patch};
   status[t.id]=next;render();
-  write(()=>db.doc('status/'+t.id).set(patch));
+  return write(()=>db.doc('status/'+t.id).set(patch));
 }
-
-// 버전은 대상 정보라서 targets에 저장
-function saveVer(id,ver){
-  const t=allTargets().find(x=>x.id===id),doc={cat:t.cat,name:t.name,ver,...(t.os?{os:t.os}:{})};
-  const x=extra.find(e=>e.id===id);
-  if(x)Object.assign(x,doc);else extra.push({id,...doc});
+// 구분·이름은 카드 전체(모든 항목)에 함께 저장, 버전은 항목마다 따로
+async function saveGroup(g,p,verFor){
+  const cat=p.cat??g.cat,name=p.name??g.name;
+  const docs=g.members.map(t=>({id:t.id,doc:{cat,name,ver:verFor&&verFor.id===t.id?verFor.ver:(t.ver||''),...(t.os?{os:t.os}:{}),...(cat!==g.cat?{order:null}:{})}}));
+  docs.forEach(({id,doc})=>{const x=extra.find(e=>e.id===id);if(x)Object.assign(x,doc);else extra.push({id,...doc})});
+  if(dKey===g.key)dKey=cat+SEP+name;
   render();
-  write(()=>db.doc('targets/'+id).set(doc));
+  for(const {id,doc} of docs)if(!await write(()=>db.doc('targets/'+id).set(doc)))return false;
+  return true;
 }
-
-function makeRow(t){
-  const tr=el('tr');
-  const os=el('select');opts(os,Object.entries(OS));os.setAttribute('aria-label',t.name+' OS');
-  os.onchange=()=>saveStatus(t,{os:os.value});
-  const owner=el('input');owner.maxLength=40;owner.setAttribute('aria-label',t.name+' 담당자');
-  const state=el('select');opts(state,Object.entries(ST));state.setAttribute('aria-label',t.name+' 상태');
-  const date=el('input');date.type='date';date.setAttribute('aria-label',t.name+' 테스트일');
-  const note=el('input');note.maxLength=200;note.setAttribute('aria-label',t.name+' 메모');
-  const [oldVer,newVer]=[['oldVer','기존 버전'],['newVer','수정 버전']].map(([key,text])=>{
-    const x=el('input');x.maxLength=80;x.setAttribute('aria-label',t.name+' '+text);
-    x.onchange=()=>saveStatus(t,{[key]:x.value.trim()});return x;
-  });
-  const count=el('span',null,'nowrap');
-  const btn=el('button','+ 오류','nowrap'),fix=el('button','+ 수정','nowrap');
-  fix.onclick=()=>openError(t.id,null,'fix');
-  owner.onchange=()=>saveStatus(t,{owner:owner.value.trim()});
-  note.onchange=()=>saveStatus(t,{note:note.value.trim()});
-  date.onchange=()=>saveStatus(t,{date:date.value});
-  state.onchange=()=>{
-    const p={state:state.value};
-    if((p.state==='ok'||p.state==='ng')&&!stOf(t).date)p.date=today();
-    saveStatus(t,p);
-  };
-  btn.onclick=()=>openError(t.id);
-  const grip=el('span','⠿','grip'),up=el('button','▲'),down=el('button','▼'),ord=el('td',null,'nowrap ord');
-  grip.title='끌어서 이동';up.setAttribute('aria-label',t.name+' 위로');down.setAttribute('aria-label',t.name+' 아래로');
-  up.onclick=()=>step(t.id,-1);down.onclick=()=>step(t.id,1);
-  ord.append(grip,up,down);tr.append(ord);
-  // 손잡이를 잡았을 때만 끌 수 있게 해서 입력칸의 글자 선택을 방해하지 않음
-  grip.onmousedown=()=>{tr.draggable=ready};grip.onmouseup=()=>{tr.draggable=false};
-  tr.ondragstart=e=>{dragId=t.id;e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='move'};
-  tr.ondragend=()=>{dragId=null;tr.draggable=false};
-  tr.ondragover=e=>{if(dragId){e.preventDefault();tr.classList.add('over')}};
-  tr.ondragleave=()=>tr.classList.remove('over');
-  tr.ondrop=e=>{
-    e.preventDefault();tr.classList.remove('over');
-    if(!dragId)return;
-    const ids=filteredTargets().map(x=>x.id);
-    move(dragId,t.id,ids.indexOf(dragId)<ids.indexOf(t.id));
-  };
-  const cat=el('td',null,'nowrap'),name=el('span'),edit=el('button','수정','nowrap');
-  edit.style.marginLeft='6px';edit.onclick=()=>openTarget(t.id);
-  const osTd=el('td');osTd.append(os);
-  const nameTd=el('td',null,'nowrap'),verTd=el('td'),ver=el('input');nameTd.append(name,edit);
-  ver.maxLength=40;ver.setAttribute('aria-label',t.name+' 버전');ver.onchange=()=>saveVer(t.id,ver.value.trim());
-  verTd.append(ver);tr.append(cat,osTd,nameTd,verTd);
-  [owner,state,date,oldVer,newVer,note].forEach(x=>{const td=el('td');td.append(x);tr.append(td)});
-  const td=el('td',null,'nowrap');td.append(btn,' ',fix,' ',count);tr.append(td);
-  return {tr,owner,state,date,oldVer,newVer,note,count,btn,fix,cat,name,edit,up,down,os,ver};
-}
-
+const saveVer=(g,t,ver)=>saveGroup(g,{},{id:t.id,ver});
 function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 
-function filteredTargets(){
-  const c=$('fCat').value,s=$('fState').value,q=$('fText').value.trim().toLowerCase();
-  return sorted().filter(t=>{const v=stOf(t);
-    return(!c||t.cat===c)&&(!s||v.state===s)&&(!q||(t.name+' '+(t.ver||'')+' '+v.os+' '+v.owner+' '+v.oldVer+' '+v.newVer+' '+v.note).toLowerCase().includes(q))})
-}
+const match=t=>{
+  const s=$('fState').value,q=$('fText').value.trim().toLowerCase(),v=stOf(t);
+  return(!curCat||t.cat===curCat)&&(!s||v.state===s)&&(!q||(t.name+' '+(t.ver||'')+' '+v.os+' '+v.owner+' '+v.oldVer+' '+v.newVer+' '+v.note).toLowerCase().includes(q));
+};
+const filteredTargets=()=>sorted().filter(match);
 function filteredErrors(){
-  const c=$('fCat').value,s=$('fState').value,q=$('fText').value.trim().toLowerCase();
+  const s=$('fState').value,q=$('fText').value.trim().toLowerCase();
   return errors.filter(e=>{const t=allTargets().find(x=>x.id===e.target);
-    return(!c||(t&&t.cat===c))&&(!s||e.state===s)&&(!q||[nameOf(e.target),e.item,e.content,e.msg,e.who].join(' ').toLowerCase().includes(q))})
+    return(!curCat||(t&&t.cat===curCat))&&(!s||e.state===s)&&(!q||[nameOf(e.target),e.item,e.content,e.msg,e.who].join(' ').toLowerCase().includes(q))})
     .sort((a,b)=>b.created.localeCompare(a.created));
 }
 
+// ---- 카드 ----
+function makeCard(){
+  const card=el('div',null,'card'),top=el('div',null,'ctop'),name=el('p',null,'nm'),grip=el('span','⋮⋮','grip');
+  top.append(name,grip);
+  const rows=el('div'),tm=el('p',null,'tm');
+  card.append(top,rows,tm);card.tabIndex=0;card.setAttribute('role','button');
+  const r={card,name,grip,rows,tm,key:''};
+  grip.title='끌어서 순서 변경';
+  card.onclick=e=>{if(e.target!==grip)openDetail(r.key)};
+  card.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===card){e.preventDefault();openDetail(r.key)}};
+  // 손잡이를 잡았을 때만 끌 수 있음
+  grip.onmousedown=()=>{card.draggable=ready&&!bySort};
+  grip.onmouseup=()=>{card.draggable=false};
+  const clear=()=>card.classList.remove('before','after');
+  const side=e=>{const b=card.getBoundingClientRect();return e.clientX>b.left+b.width/2};
+  card.ondragstart=e=>{dragKey=r.key;e.dataTransfer.setData('text/plain',r.key);e.dataTransfer.effectAllowed='move';card.classList.add('drag')};
+  card.ondragend=()=>{card.draggable=false;card.classList.remove('drag');document.querySelectorAll('.before,.after').forEach(x=>x.classList.remove('before','after'));dragKey=null;if(pending){pending=false;render()}};
+  card.ondragover=e=>{
+    if(!dragKey||dragKey===r.key||catOf(dragKey)!==catOf(r.key))return;
+    e.preventDefault();const a=side(e);card.classList.toggle('after',a);card.classList.toggle('before',!a);
+  };
+  card.ondragleave=clear;
+  card.ondrop=e=>{
+    if(!dragKey||catOf(dragKey)!==catOf(r.key))return;
+    e.preventDefault();const a=side(e),src=dragKey;clear();dragKey=null;moveGroup(src,r.key,a);
+  };
+  return r;
+}
+const itemLabel=(t,v)=>{const o=OS[v.os]||'';return[t.ver,o&&o!=='-'?o:''].filter(Boolean).join(' · ')||'-'};
+const stText=(s,c)=>s==='ng'?'오류'+(c?' '+c:''):SS[s]+(c?' · 오류 '+c:'');
+function fillCard(r,g){
+  r.key=g.key;
+  r.name.textContent=g.name;
+  r.card.setAttribute('aria-label',g.name+' 상세 열기');
+  r.grip.style.visibility=bySort?'hidden':'';
+  r.rows.replaceChildren(...g.members.map(t=>{
+    const v=stOf(t),c=openCount(t.id),row=el('div',null,'r st-'+v.state);
+    row.title=ST[v.state];
+    row.append(el('span',null,'dot'),el('span',itemLabel(t,v),'o'),el('span',v.owner||'담당자 없음','w'+(v.owner?'':' none')),el('span',stText(v.state,c),'t'));
+    return row;
+  }));
+  const ms=gTime(g);r.tm.textContent=agoText(ms);r.tm.className='tm'+(ago(ms).n?' n':'');
+}
+
 function render(){
-  const all=targets(),n={todo:0,run:0,ok:0,ng:0};
-  all.forEach(t=>n[stOf(t).state]++);
-  const done=n.ok+n.ng;
-  $('stats').replaceChildren(...[['전체 대상',all.length],['진행률',Math.round(done/(all.length||1)*100)+'%'],['미착수',n.todo],['진행중',n.run],['완료(정상)',n.ok],['완료(오류)',n.ng],['미해결 오류',errors.filter(e=>e.kind!=='fix'&&e.state!=='verified').length]]
-    .map(([k,v])=>{const d=el('div',k,'stat');d.append(el('b',v));return d}));
+  if(dragKey){pending=true;return}
+  const all=sorted(),allG=groupsOf(all);
+  grpByKey=new Map(allG.map(g=>[g.key,g]));
+  // 요약
+  const n={todo:0,run:0,ok:0,ng:0};all.forEach(t=>n[stOf(t).state]++);
+  const unres=errors.filter(e=>e.kind!=='fix'&&e.state!=='verified').length,pct=Math.round((n.ok+n.ng)/(all.length||1)*100);
+  $('segs').replaceChildren(...['ok','ng','run','todo'].map(k=>{const i=el('i');i.className='sg-'+k;i.style.flex=n[k];return i}));
+  $('segs').setAttribute('aria-label','완료(정상) '+n.ok+', 완료(오류) '+n.ng+', 진행중 '+n.run+', 미착수 '+n.todo);
+  const sum=[el('b','진행률 '+pct+'%'),el('span','장비 '+allG.length+'개 · 대상 '+all.length+'건')];
+  [['ok','완료(정상)'],['ng','완료(오류)'],['run','진행중'],['todo','미착수']].forEach(([k,t])=>{const s=el('span',null,'lg st-'+k);s.append(el('span',null,'dot'),document.createTextNode(' '+t+' '+n[k]));sum.push(s)});
+  sum.push(el('span','미해결 오류 '+unres,unres?'s-ng':''));
+  $('sumTxt').replaceChildren(...sum);
 
-  const list=filteredTargets(),body=$('rows');
-  const shown=list.map(t=>{
-    let r=rowMap.get(t.id);if(!r){r=makeRow(t);rowMap.set(t.id,r)}
-    const v={...stOf(t),ver:t.ver||''};
-    r.cat.textContent=t.cat;r.name.textContent=t.name;
-    ['ver','os','owner','state','date','oldVer','newVer','note'].forEach(k=>{const x=r[k];
-      if(document.activeElement!==x||x.value===x.dataset.v||x.value===v[k]){if(x.value!==v[k])x.value=v[k];x.dataset.v=v[k]}});
-    r.state.className=v.state==='todo'?'':'s-'+v.state;
-    const c=openCount(t.id);r.count.textContent=c?'미해결 '+c:'';r.count.className='nowrap'+(c?' s-ng':'');
-    [r.ver,r.os,r.owner,r.state,r.date,r.oldVer,r.newVer,r.note,r.btn,r.fix,r.edit,r.up,r.down].forEach(x=>x.disabled=!ready);
-    return r.tr;
+  // 구분 칩
+  const cl=catList(),sig=cl.join('|')+'#'+curCat;
+  if($('chips').dataset.sig!==sig){
+    $('chips').dataset.sig=sig;
+    const mk=(v,t)=>{const b=el('button',t,'chip'+(curCat===v?' on':''));b.setAttribute('aria-pressed',curCat===v);b.onclick=()=>{curCat=v;armedCat='';render()};return b};
+    const plus=el('button','+ 구분','chip add');plus.id='addCat';plus.title='새 구분 추가';plus.onclick=()=>{$('formCat').reset();$('dlgCat').showModal()};
+    $('chips').replaceChildren(mk('','전체'),...cl.map(c=>mk(c,c)),plus);
+  }
+  $('addCat').disabled=!ready;
+
+  // 카드 격자 (구분별)
+  const secs=[];let total=0;const noFilter=!$('fState').value&&!$('fText').value.trim();
+  const inSet=new Set(all.filter(match).map(t=>t.id)),keep=new Set();
+  cl.filter(c=>!curCat||c===curCat).forEach(c=>{
+    let gs=allG.filter(g=>g.cat===c&&g.members.some(t=>inSet.has(t.id)));
+    const custom=!CATS.includes(c);
+    if(!gs.length&&!(curCat===c||(custom&&noFilter)))return;
+    if(bySort)gs=[...gs].sort((a,b)=>gTime(b)-gTime(a));
+    total+=gs.length;
+    const sec=el('section'),h=el('div',null,'grp'),l=el('div'),mem=all.filter(t=>t.cat===c),done=mem.filter(t=>['ok','ng'].includes(stOf(t).state)).length;
+    l.append(el('b',c),el('small',done+' / '+mem.length+' 완료'));
+    const ab=el('button','+ 추가');ab.disabled=!ready;ab.onclick=()=>openTarget(null,{cat:c});
+    h.append(l,ab);
+    const grid=el('div',null,'grid');
+    if(gs.length)grid.append(...gs.map(g=>{
+      let r=cardMap.get(g.key);if(!r){r=makeCard();cardMap.set(g.key,r)}
+      keep.add(g.key);fillCard(r,g);return r.card;
+    }));
+    sec.append(h,grid);
+    if(!gs.length)sec.append(el('div','대상이 없습니다. "+ 추가"로 만들어 주세요.','empty'));
+    secs.push(sec);
   });
-  if(shown.length!==body.children.length||shown.some((x,i)=>body.children[i]!==x))body.replaceChildren(...shown);
+  [...cardMap.keys()].forEach(k=>{if(!keep.has(k))cardMap.delete(k)});
+  $('sections').replaceChildren(...secs);
+  $('noT').hidden=total>0;
 
+  // 오류·수정 표
   const es=filteredErrors();
   $('noErr').hidden=es.length>0;
   $('errs').replaceChildren(...es.map(e=>{
@@ -329,23 +497,106 @@ function render(){
     const b=el('button','수정','nowrap');b.onclick=()=>openError(e.target,e);
     const td=el('td');td.append(b);tr.append(td);return tr;
   }));
+
+  // 버튼
   $('addTarget').disabled=!ready;
   $('wipeBtn').hidden=tab!=='T';$('wipeBtn').disabled=!ready;
   $('clearBtn').hidden=tab!=='T';$('clearBtn').disabled=!ready;
   $('resetOrder').hidden=tab!=='T'||!extra.some(x=>x.order!=null);
-  const dc=$('fCat').value,dn=targets().filter(t=>t.cat===dc).length;
-  if(armedCat!==dc)armedCat='';
-  $('delCat').hidden=tab!=='T'||!dn;$('delCat').disabled=!ready;
-  $('delCat').textContent=armedCat?'한 번 더 누르면 '+dn+'개 삭제':dc+' 구분 삭제';
+  if(armedCat!==curCat)armedCat='';
+  const dn=targets().filter(t=>t.cat===curCat).length;
+  $('delCat').hidden=tab!=='T'||!curCat||(!dn&&CATS.includes(curCat));$('delCat').disabled=!ready;
+  $('delCat').textContent=armedCat?(dn?'한 번 더 누르면 '+dn+'개 삭제':'한 번 더 누르면 구분 삭제'):curCat+' 구분 삭제';
   $('restore').hidden=!allTargets().some(t=>t.deleted);
+  $('sortB').setAttribute('aria-pressed',bySort);$('sortB').classList.toggle('on',bySort);
+  renderDetail();
 }
 
+// ---- 카드 상세 (OS별로 입력) ----
+function openDetail(key){
+  const g=grpByKey.get(key);if(!g)return;
+  dKey=key;dSel=g.members[0].id;$('dlgD').showModal();renderDetail();
+}
+const setF=(x,val)=>{if(document.activeElement!==x||x.value===x.dataset.v||x.value===val){if(x.value!==val)x.value=val;x.dataset.v=val}};
+const DF=['dOwner','dState','dDate','dOs','dVer','dOld','dNew','dNote'];
+function renderDetail(){
+  const d=$('dlgD');if(!d.open)return;
+  const g=grpByKey.get(dKey);
+  if(!g){d.close();return}
+  if(!g.members.some(m=>m.id===dSel))dSel=g.members[0].id;
+  const t=g.members.find(m=>m.id===dSel),v={...stOf(t),ver:t.ver||''};
+  $('dName').textContent=g.name;$('dCat').textContent=g.cat;
+  const ms=timeOf(t);
+  $('dTime').textContent=ms?'최종 수정 '+fullTime(ms)+(ago(ms).n?' ('+ago(ms).t+')':''):'수정 이력 없음';
+  $('dTabs').replaceChildren(...g.members.map(m=>{
+    const b=el('button',null,'ostab st-'+stOf(m).state+(m.id===dSel?' on':''));b.type='button';
+    b.append(el('span',null,'dot'),document.createTextNode(' '+itemLabel(m,stOf(m))));
+    b.onclick=()=>{dSel=m.id;renderDetail()};return b;
+  }));
+  [['dOwner',v.owner],['dState',v.state],['dDate',v.date],['dOs',v.os],['dVer',v.ver],['dOld',v.oldVer],['dNew',v.newVer],['dNote',v.note]].forEach(([id,val])=>setF($(id),val));
+  DF.forEach(id=>$(id).disabled=!ready);
+  ['dAddOs','dErr','dFix','dEdit'].forEach(id=>$(id).disabled=!ready);
+  $('dPrev').disabled=$('dNext').disabled=!ready||bySort;
+  const es=errors.filter(e=>e.target===t.id).sort((a,b)=>b.created.localeCompare(a.created));
+  $('dErrs').replaceChildren(...(es.length?es.map(e=>{
+    const row=el('div',null,'erow'),b=el('button','편집');b.type='button';b.onclick=()=>openError(t.id,e);
+    row.append(el('span',e.kind==='fix'?'수정':'오류','tag '+(e.kind==='fix'?'s-ok':'s-ng')),el('span',(e.item?e.item+' · ':'')+e.content,'etx'),el('span',e.kind==='fix'?'':ES[e.state],'est'),b);
+    return row;
+  }):[el('div','등록된 오류·수정 내역이 없습니다.','sub')]));
+}
+const selT=()=>allTargets().find(t=>t.id===dSel);
+const dSave=patch=>{const t=selT();if(t)saveStatus(t,patch)};
+$('dOwner').onchange=()=>dSave({owner:$('dOwner').value.trim()});
+$('dDate').onchange=()=>dSave({date:$('dDate').value});
+$('dOld').onchange=()=>dSave({oldVer:$('dOld').value.trim()});
+$('dNew').onchange=()=>dSave({newVer:$('dNew').value.trim()});
+$('dNote').onchange=()=>dSave({note:$('dNote').value.trim()});
+$('dOs').onchange=()=>dSave({os:$('dOs').value});
+$('dState').onchange=()=>{
+  const t=selT();if(!t)return;
+  const p={state:$('dState').value};
+  if((p.state==='ok'||p.state==='ng')&&!stOf(t).date)p.date=today();
+  saveStatus(t,p);
+};
+$('dVer').onchange=()=>{const g=grpByKey.get(dKey),t=selT();if(g&&t)saveVer(g,t,$('dVer').value.trim())};
+$('dErr').onclick=()=>openError(dSel);
+$('dFix').onclick=()=>openError(dSel,null,'fix');
+$('dEdit').onclick=()=>openTarget(dSel);
+$('dPrev').onclick=()=>stepGroup(dKey,-1);
+$('dNext').onclick=()=>stepGroup(dKey,1);
+$('dAddOs').onclick=()=>{
+  const g=grpByKey.get(dKey),s=selT();if(!g||!s)return;
+  const ver=s.ver||'',have=new Set(g.members.filter(m=>(m.ver||'')===ver).map(m=>stOf(m).os)),miss=['Unix/Linux','Windows'].filter(o=>!have.has(o));
+  openTarget(null,{cat:g.cat,name:g.name,ver,os:miss.length===1?miss:[]});
+};
+$('dlgD').onclose=()=>{dKey=null};
+
+// ---- 구분 추가 ----
+async function ensureCat(name){
+  const n=name.trim().slice(0,20);if(!n)return null;
+  const low=n.toLowerCase(),hit=catList().find(c=>c.toLowerCase()===low);
+  if(hit)return hit;
+  const old=cats.find(c=>c.catName&&c.catName.toLowerCase()===low);
+  const id=old?.id||'cat'+Date.now().toString(36),doc=old?{deleted:false}:{catName:n,created:Date.now()};
+  if(old)old.deleted=false;else cats.push({id,...doc});
+  render();
+  return await write(()=>db.doc('targets/'+id).set(doc))?n:null;
+}
+$('formCat').onsubmit=async ev=>{
+  ev.preventDefault();
+  $('catSave').disabled=true;
+  const c=await ensureCat($('catName').value);
+  $('catSave').disabled=false;
+  if(c){curCat=c;$('dlgCat').close();render()}
+};
+
+// ---- 오류·수정 등록 ----
 let cur=null,armed=false;
 function openError(targetId,e,kind){
   const fix=(e?.kind||kind)==='fix';
   cur={targetId,e,fix};armed=false;
   $('formE').reset();
-  $('eTitle').textContent=nameOf(targetId)+(fix?(e?' - 수정 내역 편집':' - 수정 등록'):(e?' - 오류 편집':' - 오류 등록'));
+  $('eTitle').textContent=nameOf(targetId)+' ['+(()=>{const t=allTargets().find(x=>x.id===targetId)||{};return itemLabel(t,stOf(t))})()+']'+(fix?(e?' - 수정 내역 편집':' - 수정 등록'):(e?' - 오류 편집':' - 오류 등록'));
   $('lContent').textContent=fix?'수정 내용 *':'오류 내용 *';
   $('lMsg').textContent=fix?'수정 전 (기존 코드 / 출력 결과)':'에러 메시지 / 출력 결과';
   $('lAction').textContent=fix?'수정 후 (변경 코드 / 출력 결과)':'조치 내용';
@@ -376,35 +627,75 @@ $('eDel').onclick=async()=>{
   if(!armed){armed=true;$('eDel').textContent='한 번 더 누르면 삭제';return}
   if(await write(()=>db.doc('errors/'+cur.e.id).delete()))$('dlgE').close();
 };
-let editId=null,tArmed=false;
-function openTarget(id){
-  editId=id;tArmed=false;$('formT').reset();
+
+// ---- 대상 추가·수정 ----
+let editId=null,tArmed=0;
+function openTarget(id,pre){
+  editId=id;tArmed=0;$('formT').reset();
   const t=id&&allTargets().find(x=>x.id===id);
   $('tTitle').textContent=t?'대상 수정':'대상 추가';
-  if(t){$('tCat').value=t.cat;$('tName').value=t.name;$('tVer').value=t.ver||'';$('tOs').value=t.os||''}
-  $('tDel').hidden=!t;$('tDel').textContent='삭제';
+  opts($('tCat'),catList().map(c=>[c,c]));opts($('tOs'),Object.entries(OS));
+  $('tNewWrap').hidden=true;$('tNewCat').value='';
+  $('tOsAdd').hidden=!!t;$('tOsEdit').hidden=!t;
+  if(t){$('tCat').value=t.cat;$('tName').value=t.name;$('tVer').value=t.ver||'';$('tOs').value=stOf(t).os||''}
+  else{
+    const c=pre?.cat||curCat||catList()[0],def=pre?.os||(c==='Windows'?['Windows']:c==='Unix/Linux'?['Unix/Linux']:[]);
+    $('tCat').value=c;$('tName').value=pre?.name||'';$('tVer').value=pre?.ver||'';
+    document.querySelectorAll('#tOsAdd input').forEach(x=>x.checked=def.includes(x.value));
+  }
+  $('tHint').hidden=!t;
+  $('tDel').hidden=$('tDelAll').hidden=!t;$('tDel').textContent='이 항목 삭제';$('tDelAll').textContent='카드 전체 삭제';
   $('dlgT').showModal();
 }
 $('addTarget').onclick=()=>openTarget(null);
+$('tNewCatB').onclick=()=>{$('tNewWrap').hidden=!$('tNewWrap').hidden;if(!$('tNewWrap').hidden)$('tNewCat').focus()};
 $('formT').onsubmit=async ev=>{
   ev.preventDefault();
   const name=$('tName').value.trim();if(!name)return;
-  const id=editId||'x'+Date.now().toString(36);
-  if(await write(()=>db.doc('targets/'+id).set({cat:$('tCat').value,name,ver:$('tVer').value.trim(),os:$('tOs').value})))$('dlgT').close();
+  const ver=$('tVer').value.trim(),nc=$('tNewWrap').hidden?'':$('tNewCat').value.trim();
+  $('tSave').disabled=true;
+  let cat=$('tCat').value,ok=true;
+  if(nc){cat=await ensureCat(nc);if(!cat){$('tSave').disabled=false;return}}
+  if(editId){
+    const t=allTargets().find(x=>x.id===editId),g=groupsOf(sorted()).find(x=>x.members.some(m=>m.id===editId)),os=$('tOs').value;
+    ok=await saveGroup(g||{key:'',members:[t],cat:t.cat,name:t.name},{cat,name},{id:t.id,ver});
+    if(ok&&os!==stOf(t).os)saveStatus(t,{os});
+  }else{
+    const oss=[...document.querySelectorAll('#tOsAdd input:checked')].map(x=>x.value),list=oss.length?oss:[''];
+    const have=new Set(targets().filter(t=>t.cat===cat&&t.name===name&&(t.ver||'')===ver).map(t=>stOf(t).os));
+    const need=list.filter(o=>!have.has(o));
+    if(!need.length){$('tSave').disabled=false;$('dlgT').close();notice('같은 구분·대상·버전·OS가 이미 있습니다.');return}
+    const stamp=Date.now().toString(36);
+    for(const [i,o] of need.entries()){
+      const id='x'+stamp+i,doc={cat,name,ver,os:o};
+      if(!await write(()=>db.doc('targets/'+id).set(doc))){ok=false;break}
+    }
+  }
+  $('tSave').disabled=false;
+  if(ok)$('dlgT').close();
 };
 $('tDel').onclick=async()=>{
-  if(!tArmed){tArmed=true;$('tDel').textContent='한 번 더 누르면 삭제';return}
+  if(tArmed!==1){tArmed=1;$('tDel').textContent='한 번 더 누르면 이 항목 삭제';$('tDelAll').textContent='카드 전체 삭제';return}
   if(await write(()=>db.doc('targets/'+editId).set({deleted:true})))$('dlgT').close();
+};
+$('tDelAll').onclick=async()=>{
+  if(tArmed!==2){tArmed=2;$('tDelAll').textContent='한 번 더 누르면 카드 전체 삭제';$('tDel').textContent='이 항목 삭제';return}
+  const g=groupsOf(sorted()).find(x=>x.members.some(m=>m.id===editId));
+  let ok=true;
+  for(const m of (g?g.members:[{id:editId}]))if(!await write(()=>db.doc('targets/'+m.id).set({deleted:true}))){ok=false;break}
+  if(ok)$('dlgT').close();
 };
 $('restore').onclick=()=>allTargets().filter(t=>t.deleted).forEach(t=>write(()=>db.doc('targets/'+t.id).set({deleted:false})));
 $('delCat').onclick=async()=>{
-  const c=$('fCat').value;
+  const c=curCat;if(!c)return;
   if(armedCat!==c){armedCat=c;render();return}
   armedCat='';
   const list=targets().filter(t=>t.cat===c);
-  $('fCat').value='';
+  curCat='';
   for(const t of list)if(!await write(()=>db.doc('targets/'+t.id).set({deleted:true})))break;
-  render();
+  const cd=cats.find(x=>x.catName===c);
+  if(cd&&!CATS.includes(c)){cd.deleted=true;await write(()=>db.doc('targets/'+cd.id).set({deleted:true}))}
+  $('menu').open=false;render();
 };
 $('resetOrder').onclick=async()=>{
   for(const x of extra.filter(x=>x.order!=null))if(!await write(()=>db.doc('targets/'+x.id).set({order:null})))break;
@@ -429,12 +720,12 @@ $('formW').onsubmit=async ev=>{
   $('wipeBtn').disabled=$('clearBtn').disabled=true;
   let done=0;
   for(const p of paths){if(!await write(()=>db.doc(p).delete()))break;done++}
-  render();
+  curCat='';render();
   if(done===paths.length)notice('전체 초기화했습니다. 되돌리려면 "복구"에서 방금 받은 백업 파일을 선택하세요.');
 };
 // 초기화: 화면에 보이는 대상의 상태·비고·오류를 지움
 let clearIds=[],cArmed=false;
-const filtered=()=>!!($('fCat').value||$('fState').value||$('fText').value.trim());
+const filtered=()=>!!(curCat||$('fState').value||$('fText').value.trim());
 const clearErrors=()=>errors.filter(e=>!filtered()||clearIds.includes(e.target));
 function cLabel(){
   cArmed=false;$('cRun').textContent='초기화';
@@ -475,16 +766,23 @@ $('formC').onsubmit=async ev=>{
   if(done===jobs.length)notice('초기화했습니다. 되돌리려면 "복구"에서 방금 받은 백업 파일을 선택하세요.');
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+// 관리 메뉴: 바깥을 누르거나 항목을 고르면 닫기
+document.addEventListener('click',e=>{
+  const m=$('menu');if(!m.open)return;
+  if(!m.contains(e.target))m.open=false;
+  else if(e.target.matches('.pop button')&&e.target.id!=='delCat')setTimeout(()=>{m.open=false});
+});
 
 function setTab(x){
   tab=x;
-  $('viewT').hidden=x!=='T';$('viewE').hidden=x!=='E';
+  $('viewT').hidden=x!=='T';$('viewE').hidden=x!=='E';$('sortB').hidden=x!=='T';
   $('tabT').classList.toggle('on',x==='T');$('tabE').classList.toggle('on',x==='E');
   opts($('fState'),[['','상태 전체'],...Object.entries(x==='T'?ST:ES)]);
   render();
 }
 $('tabT').onclick=()=>setTab('T');$('tabE').onclick=()=>setTab('E');
-['fCat','fState','fText'].forEach(i=>$(i).oninput=render);
+['fState','fText'].forEach(i=>$(i).oninput=render);
+$('sortB').onclick=()=>{bySort=!bySort;render()};
 
 // 엑셀(.xlsx) 내보내기: 화면의 필터와 관계없이 전체를 화면 순서대로 저장
 const loadScript=src=>new Promise((ok,ng)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>{t.remove();ng(new Error('load'))};document.head.append(t)});
@@ -521,7 +819,7 @@ $('xlsx').onclick=async()=>{
     if(!window.ExcelJS)await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
     const wb=new ExcelJS.Workbook();
     addSheet(wb,'테스트 현황',[['No',6,1],['구분',12,1],['OS',12,1],['대상',20],['버전',18],['담당자',12,1],['상태',12,1],['테스트일',13,1],['비고(기존 버전)',28],['비고(수정 버전)',28],['비고(메모)',32],['미해결 오류',12,1]],
-      sorted().map((t,i)=>{const v=stOf(t);return[i+1,t.cat,v.os||'-',t.name,t.ver||'',v.owner,ST[v.state],v.date,v.oldVer,v.newVer,v.note,openCount(t.id)||'']}),6);
+      groupsOf(sorted()).flatMap(g=>g.members).map((t,i)=>{const v=stOf(t);return[i+1,t.cat,v.os||'-',t.name,t.ver||'',v.owner,ST[v.state],v.date,v.oldVer,v.newVer,v.note,openCount(t.id)||'']}),6);
     addSheet(wb,'오류·수정 현황',[['No',6,1],['구분',8,1],['대상',28],['점검항목',12,1],['내용',45],['에러 메시지 / 수정 전',45],['조치 / 수정 후',40],['조치상태',12,1],['등록자',12,1],['등록일',13,1]],
       [...errors].sort((a,b)=>a.created.localeCompare(b.created)).map((e,i)=>[i+1,e.kind==='fix'?'수정':'오류',nameOf(e.target),e.item,e.content,e.msg,e.action,ES[e.state],e.who,e.created.slice(0,10)]),7);
     const a=document.createElement('a');
@@ -532,32 +830,34 @@ $('xlsx').onclick=async()=>{
   btn.disabled=false;
 };
 
-opts($('fCat'),[['','구분 전체'],...CATS.map(c=>[c,c])]);
-opts($('tCat'),CATS.map(c=>[c,c]));
-opts($('tOs'),Object.entries(OS));
+opts($('dState'),Object.entries(ST));opts($('dOs'),Object.entries(OS));
 opts($('eState'),Object.entries(ES));
 setTab('T');
 
-// 저장소: Supabase (실시간 반영)
+// 저장소: Supabase (실시간 반영). 기존 화면과 같은 데이터를 씁니다.
 let sb=null,latest={},seq=0,timer=0;
 function show(docs){
-  const st={},er=[],tg=[];
+  const st={},er=[],tg=[],ct=[];
   for(const [path,data] of Object.entries(docs)){
     const [c,id]=path.split('/');
-    if(c==='status')st[id]=data;else if(c==='errors')er.push({id,...data});else if(c==='targets')tg.push({id,...data});
+    if(c==='status')st[id]=data;else if(c==='errors')er.push({id,...data});
+    else if(c==='targets'){if(data.catName!==undefined)ct.push({id,...data});else tg.push({id,...data})}
   }
-  status=st;errors=er;extra=tg;ready=true;render();
+  tg.sort((a,b)=>a.id<b.id?-1:1);
+  status=st;errors=er;extra=tg;cats=ct;ready=true;render();
 }
 const valid=(p,v)=>/^(status|errors|targets)\/[\w-]{1,40}$/.test(p)&&v&&typeof v==='object'
   &&(!p.startsWith('errors/')||(typeof v.created==='string'&&typeof v.content==='string'&&v.state in ES))
-  &&(!p.startsWith('status/')||v.state===undefined||v.state in ST);
+  &&(!p.startsWith('status/')||v.state===undefined||v.state in ST)
+  &&(v.catName===undefined||(typeof v.catName==='string'&&v.catName.length>0&&v.catName.length<=20));
 const check=({data,error})=>{if(error)throw error;return data};
 async function load(){
   const my=++seq;
   try{
-    const rows=check(await sb.from('testboard').select('path,data'));
+    const rows=check(await sb.from('testboard').select('path,data,updated_at')).filter(r=>valid(r.path,r.data));
     if(my!==seq)return;
-    latest=Object.fromEntries(rows.filter(r=>valid(r.path,r.data)).map(r=>[r.path,r.data]));
+    latest=Object.fromEntries(rows.map(r=>[r.path,r.data]));
+    times=Object.fromEntries(rows.map(r=>[r.path,Date.parse(r.updated_at)||0]));
     notice('');show(latest);
   }catch(e){notice('데이터를 불러오지 못했습니다: '+(e.message||e))}
 }
@@ -572,6 +872,7 @@ if(SUPABASE_URL&&SUPABASE_KEY&&window.supabase){
   sb.channel('testboard').on('postgres_changes',{event:'*',schema:'public',table:'testboard'},refresh)
     .subscribe(state=>{if(state==='SUBSCRIBED')refresh()});
   setInterval(()=>{if(!document.hidden)load()},30000); // 실시간 연결이 끊겼을 때 대비
+  setInterval(()=>{if(ready&&!document.hidden)render()},60000); // "5분 전" 같은 표시 갱신
   // 백업과 복구
   $('exp').hidden=$('imp').hidden=false;
   $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(latest)],{type:'application/json'}));
@@ -586,7 +887,7 @@ if(SUPABASE_URL&&SUPABASE_KEY&&window.supabase){
     }catch(e){notice('복구에 실패했습니다. 백업으로 만든 .json 파일인지 확인해 주세요.')}
     $('impFile').value='';
   };
-}else notice(window.supabase?'저장소가 연결되지 않았습니다. index.html의 SUPABASE_URL과 SUPABASE_KEY를 입력해 주세요.':'Supabase 라이브러리를 불러오지 못했습니다. 네트워크를 확인해 주세요.');
+}else notice(window.supabase?'저장소가 연결되지 않았습니다.':'Supabase 라이브러리를 불러오지 못했습니다. 네트워크를 확인해 주세요.');
 </script>
 </body>
 </html>
