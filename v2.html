@@ -192,7 +192,7 @@ dialog textarea{min-height:80px}
     <div class="wide"><label for="dNote">메모</label><textarea id="dNote" maxlength="1000"></textarea></div>
   </div>
   <div class="dsec" id="cmpSec">
-    <div class="top"><b id="cTitle">항목 비교</b><button type="button" id="cAddRow">+ 항목 추가</button><button type="button" id="cImp">엑셀 불러오기</button><input id="cFile" type="file" accept=".xlsx" hidden></div>
+    <div class="top"><b id="cTitle">항목 비교</b><button type="button" id="cAddRow">+ 항목 추가</button><button type="button" id="cTpl">양식 내려받기</button><button type="button" id="cCur">현재 항목 내려받기</button><button type="button" id="cImp">엑셀 불러오기</button><input id="cFile" type="file" accept=".xlsx" hidden></div>
     <div class="ctabs" id="cTabs"></div>
     <div id="cSum" class="csum"></div>
     <div class="cbar">
@@ -495,7 +495,7 @@ function flagsHtml(cols,a,b){
 }
 function renderCmp(t){
   const c=cmp[t.id],has=!!(c&&c.tabs.length);
-  $('cImp').disabled=!ready;$('cAddRow').disabled=!ready||!has;
+  $('cImp').disabled=!ready;$('cAddRow').disabled=!ready||!has;$('cCur').disabled=!ready||!has;$('cTpl').disabled=!ready;
   $('cTitle').textContent='항목 비교 (2026 대 2027)';
   $('cTabs').replaceChildren(...(has?c.tabs.map((x,i)=>{const b=el('button',x.name);b.type='button';b.className=(i===cTab?'on':'');b.onclick=()=>{cTab=i;renderCmp(t)};return b}):[]));
   if(!has){
@@ -609,6 +609,63 @@ async function parseXlsx(file){
   return out;
 }
 $('cImp').onclick=()=>$('cFile').click();
+// 불러오기 양식: 1행 머리글, A~D열 코드·항목명(2026/2027), 평가대상(OS) 머리글 열(2026 묶음, 빈 열, 2027 묶음), 해당 시 o 표시
+async function buildImportXlsx(sheets,guide){
+  if(!window.ExcelJS)await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+  const wb=new ExcelJS.Workbook(),F='맑은 고딕',ln={style:'thin',color:{argb:'FFBFC5CF'}};
+  if(guide){
+    const g=wb.addWorksheet('작성 안내');g.getColumn(1).width=100;
+    ['[템플릿·가이드 항목 비교 불러오기 양식]','',
+     '1. 시트 하나가 비교 탭 하나입니다. 시트 이름이 "서버-UNIX"처럼 "-"를 포함하면 "-" 뒤 글자(UNIX)가 탭 이름이 됩니다.',
+     '2. 1행은 머리글입니다. A=코드(2026), B=항목명(2026), C=코드(2027), D=항목명(2027), E=구분(참고용, 화면에서 자동 판정되므로 비워도 됩니다).',
+     '3. 평가대상은 "평가대상(OS명)" 머리글 열로 인식합니다. 2026년 묶음을 먼저, 빈 열 하나를 두고, 같은 OS 순서로 2027년 묶음을 적습니다.',
+     '4. 해당 OS에 평가하면 칸에 o 를 적고, 아니면 비웁니다.',
+     '5. 2026에만 있는 항목은 C·D를 비우고(삭제), 2027에만 있는 항목은 A·B를 비웁니다(신규).',
+     '6. UNIX 탭에는 WIN 열을 넣지 않습니다. Windows는 별도 시트(탭)로 작성하세요.',
+     '7. 불러오기 하면 카드의 항목 표가 이 엑셀 내용으로 바뀝니다. 화면에서 직접 수정한 내용이 있다면 먼저 "현재 항목 내려받기"로 백업하세요.'
+    ].forEach((t,i)=>{const c=g.getCell(i+1,1);c.value=t;c.font={name:F,size:i===0?13:10,bold:i===0};c.alignment={wrapText:true,vertical:'top'}});
+  }
+  sheets.forEach(sh=>{
+    const ws=wb.addWorksheet(sh.sheet),n=sh.cols.length;
+    const head=['코드 (2026)','항목명 (2026)','코드 (2027)','항목명 (2027)','구분(참고)',...sh.cols.map(c=>'평가대상\n('+c+')'),'',...sh.cols.map(c=>'평가대상\n('+c+')')];
+    ws.addRow(head);
+    sh.rows.forEach(r=>ws.addRow([r.c||'',r.n||'',r.c2||'',r.n2||'',r.k||'',...sh.cols.map((_,i)=>(r.o||'')[i]==='1'?'o':''),'',...sh.cols.map((_,i)=>(r.p||'')[i]==='1'?'o':'')]));
+    [12,44,12,44,12].forEach((w,i)=>ws.getColumn(i+1).width=w);
+    for(let i=0;i<2*n+1;i++)ws.getColumn(6+i).width=i===n?3:10;
+    ws.views=[{state:'frozen',ySplit:1}];
+    ws.getRow(1).height=32;
+    ws.getRow(1).eachCell({includeEmpty:true},(c,k)=>{if(k===6+n)return;c.font={name:F,size:10,bold:true,color:{argb:'FFFFFFFF'}};c.fill=fill('FF2F4A7A');c.alignment={wrapText:true,horizontal:'center',vertical:'middle'};c.border={top:ln,left:ln,bottom:ln,right:ln}});
+    ws.eachRow((row,rn)=>{if(rn>1)row.eachCell({includeEmpty:true},(c,k)=>{if(k===6+n)return;c.font={name:F,size:10};c.border={top:ln,left:ln,bottom:ln,right:ln};if(k>=5)c.alignment={horizontal:'center'}})});
+  });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  return a;
+}
+$('cTpl').onclick=async()=>{
+  const b=$('cTpl');b.disabled=true;
+  try{
+    const a=await buildImportXlsx([
+      {sheet:'서버-UNIX',cols:['AIX','HP-UX','LINUX','SOLARIS'],rows:[
+        {c:'SRV-001',n:'안전한 네트워크 모니터링 서비스 사용',c2:'SRV-001',n2:'안전한 네트워크 모니터링 서비스 사용',k:'기존',o:'1111',p:'1111'},
+        {c:'SRV-010',n:'기존 항목 예시(2026에만 있음 = 삭제)',c2:'',n2:'',k:'삭제',o:'1111',p:'0000'},
+        {c:'',n:'',c2:'SRV-180',n2:'신규 항목 예시(2027에만 있음 = 신규)',k:'신규',o:'0000',p:'1111'}]},
+      {sheet:'서버-Windows',cols:['WIN'],rows:[
+        {c:'SRV-001',n:'안전한 네트워크 모니터링 서비스 사용',c2:'SRV-001',n2:'안전한 네트워크 모니터링 서비스 사용',k:'기존',o:'1',p:'1'}]}
+    ],true);
+    a.download='항목비교_불러오기_양식.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){notice('양식을 만들지 못했습니다. 네트워크를 확인해 주세요.')}
+  b.disabled=!ready;
+};
+$('cCur').onclick=async()=>{
+  const c=cmp[dSel],t=sorted().find(x=>x.id===dSel);if(!c||!c.tabs.length||!t)return;
+  const b=$('cCur');b.disabled=true;
+  try{
+    const sheets=c.tabs.map(tb=>({sheet:t.name+'-'+tb.name,cols:tb.cols,rows:cmpRows(dSel,tb).map(({r,k})=>({...r,k:KN[k]}))}));
+    const a=await buildImportXlsx(sheets,false);
+    a.download=t.name+'_항목비교_'+today()+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){notice('엑셀을 만들지 못했습니다. 네트워크를 확인해 주세요.')}
+  b.disabled=!ready;
+};
 $('cFile').onchange=async()=>{
   const f=$('cFile').files[0];$('cFile').value='';if(!f||!dSel)return;
   const card=dSel;$('cImp').disabled=true;$('cNote').textContent='엑셀을 읽는 중입니다…';
