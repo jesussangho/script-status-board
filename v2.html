@@ -163,6 +163,10 @@ dialog textarea{min-height:80px}
     <div><label for="dDate">검토일 / 완료일</label><input id="dDate" type="date"></div>
     <div class="wide"><label for="dNote">메모</label><textarea id="dNote" maxlength="1000"></textarea></div>
   </div>
+  <div class="dsec">
+    <div class="top"><b>추가·수정 내역</b><button type="button" id="dAdd">+ 추가</button><button type="button" id="dFix">+ 수정</button></div>
+    <div id="dLogs"></div>
+  </div>
   <div class="btns">
     <button type="button" id="dPrev" title="같은 구분 안에서 앞으로">← 앞으로</button>
     <button type="button" id="dNext" title="같은 구분 안에서 뒤로">뒤로 →</button>
@@ -170,6 +174,22 @@ dialog textarea{min-height:80px}
     <button type="button" id="dDel">삭제</button>
     <button type="button" data-close>닫기</button>
   </div>
+</dialog>
+<dialog id="dlgE">
+  <form id="formE">
+    <b id="eTitle"></b>
+    <label for="eItem">위치 / 항목 (예: 3장, 서식 2)</label><input id="eItem" maxlength="60">
+    <label for="eContent" id="lContent">추가 내용 *</label><textarea id="eContent" required maxlength="2000"></textarea>
+    <div id="eFixWrap">
+      <label for="eBefore">수정 전</label><textarea id="eBefore" maxlength="2000"></textarea>
+      <label for="eAfter">수정 후</label><textarea id="eAfter" maxlength="2000"></textarea>
+    </div>
+    <label for="eWho">등록자</label><input id="eWho" maxlength="40">
+    <div class="btns">
+      <button type="button" id="eDel">삭제</button><span class="sp"></span>
+      <button type="button" data-close>취소</button><button class="pri" id="eSave">저장</button>
+    </div>
+  </form>
 </dialog>
 <dialog id="dlgCat">
   <form id="formCat">
@@ -213,7 +233,7 @@ const opts=(sel,list)=>{sel.replaceChildren(...list.map(([v,t])=>{const o=el('op
 const pad=n=>String(n).padStart(2,'0');
 
 let db=null,ready=false,armedCat='',curCat='',bySort=false,dDelArmed=false;
-let items=[],cats=[],times={},latest={};
+let items=[],cats=[],logs=[],times={},latest={};
 let dragId=null,pending=false,dSel=null;
 const cardMap=new Map();
 
@@ -229,7 +249,8 @@ const sorted=()=>{
   return live().map(t=>({state:'todo',owner:'',date:'',cnt:'',note:'',...t,key:key.get(t.id)})).sort((a,b)=>a.key-b.key);
 };
 const catOf=id=>(sorted().find(t=>t.id===id)||{}).cat;
-const timeOf=t=>times['items/'+t.id]||0;
+const timeOf=t=>Math.max(times['items/'+t.id]||0,...logs.filter(e=>e.target===t.id).map(e=>times['logs/'+e.id]||0));
+const cntOf=(id,k)=>logs.filter(e=>e.target===id&&e.kind===k).length;
 function ago(ms){
   if(!ms)return{t:'',n:false};
   const d=new Date(ms),now=new Date(),m=Math.floor((now-d)/60000);
@@ -277,9 +298,9 @@ function stepItem(id,d){
 function makeCard(){
   const card=el('div',null,'card'),top=el('div',null,'ctop'),box=el('div'),name=el('p',null,'nm'),ver=el('p',null,'vr'),grip=el('span','⋮⋮','grip');
   box.append(name,ver);top.append(box,grip);
-  const rows=el('div'),tm=el('p',null,'tm');
-  card.append(top,rows,tm);card.tabIndex=0;card.setAttribute('role','button');
-  const r={card,name,ver,grip,rows,tm,id:''};
+  const rows=el('div'),lg=el('p',null,'nt'),tm=el('p',null,'tm');
+  card.append(top,rows,lg,tm);card.tabIndex=0;card.setAttribute('role','button');
+  const r={card,name,ver,grip,rows,lg,tm,id:''};
   grip.title='끌어서 순서 변경';
   card.onclick=e=>{if(e.target!==grip)openDetail(r.id)};
   card.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===card){e.preventDefault();openDetail(r.id)}};
@@ -303,6 +324,8 @@ function fillCard(r,t){
   row.append(el('span',null,'dot'),el('span',t.owner||'담당자 없음','w'+(t.owner?'':' none')),el('span',ST[t.state],'t'));
   r.rows.replaceChildren(row);
   if(t.note)r.rows.append(el('p',t.note.split('\n')[0],'nt'));
+  const na=cntOf(t.id,'add'),nf=cntOf(t.id,'fix');
+  r.lg.textContent=na||nf?'추가 '+na+' · 수정 '+nf:'';
   const ms=timeOf(t);r.tm.textContent=agoText(ms);r.tm.className='tm'+(ago(ms).n?' n':'');
 }
 
@@ -380,6 +403,13 @@ function renderDetail(){
   $('dTime').textContent=ms?'최종 수정 '+fullTime(ms)+(ago(ms).n?' ('+ago(ms).t+')':''):'수정 이력 없음';
   [['dCat',t.cat],['dName',t.name],['dCnt',String(t.cnt??'')],['dOwner',t.owner],['dState',t.state],['dDate',t.date],['dNote',t.note]].forEach(([id,v])=>setF($(id),v));
   DF.forEach(id=>$(id).disabled=!ready);
+  $('dAdd').disabled=$('dFix').disabled=!ready;
+  const ls=logs.filter(e=>e.target===t.id).sort((a,b)=>b.created.localeCompare(a.created));
+  $('dLogs').replaceChildren(...(ls.length?ls.map(e=>{
+    const row=el('div',null,'erow'),b=el('button','편집');b.type='button';b.onclick=()=>openLog(t.id,e);
+    row.append(el('span',e.kind==='fix'?'수정':'추가','tag '+(e.kind==='fix'?'s-run':'s-ok')),el('span',(e.item?e.item+' · ':'')+e.content,'etx'),el('span',e.created.slice(0,10),'est'),b);
+    return row;
+  }):[el('div','등록된 추가·수정 내역이 없습니다.','sub')]));
   $('dPrev').disabled=$('dNext').disabled=!ready||bySort;$('dDel').disabled=!ready;
 }
 const patch=p=>{if(dSel)save(dSel,p)};
@@ -393,6 +423,38 @@ $('dState').onchange=()=>{
   const p={state:$('dState').value},t=sorted().find(x=>x.id===dSel);
   if(p.state==='ok'&&t&&!t.date)p.date=today();
   patch(p);
+};
+$('dAdd').onclick=()=>openLog(dSel,null,'add');
+$('dFix').onclick=()=>openLog(dSel,null,'fix');
+let curL=null,lArmed=false;
+function openLog(target,e,kind){
+  const fix=(e?.kind||kind)==='fix';
+  curL={target,e,fix};lArmed=false;$('formE').reset();
+  const t=sorted().find(x=>x.id===target)||{};
+  $('eTitle').textContent=(t.name||'')+(fix?(e?' - 수정 내역 편집':' - 수정 등록'):(e?' - 추가 내역 편집':' - 추가 등록'));
+  $('lContent').textContent=fix?'수정 내용 *':'추가 내용 *';
+  $('eFixWrap').hidden=!fix;
+  $('eItem').value=e?.item||'';$('eContent').value=e?.content||'';$('eBefore').value=e?.before||'';$('eAfter').value=e?.after||'';
+  $('eWho').value=e?e.who:(t.owner||'');
+  $('eDel').hidden=!e;$('eDel').textContent='삭제';
+  $('dlgE').showModal();
+}
+$('formE').onsubmit=async ev=>{
+  ev.preventDefault();
+  const content=$('eContent').value.trim();if(!content)return;
+  const doc={target:curL.target,kind:curL.fix?'fix':'add',item:$('eItem').value.trim(),content,who:$('eWho').value.trim(),
+    created:curL.e?.created||today()+new Date().toISOString().slice(10)};
+  if(curL.fix){doc.before=$('eBefore').value.trim();doc.after=$('eAfter').value.trim()}
+  const id=curL.e?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  $('eSave').disabled=true;
+  const ok=await write(()=>db.doc('logs/'+id).set(doc));
+  $('eSave').disabled=false;
+  if(!ok){$('eTitle').textContent='저장 실패 - 네트워크를 확인하세요';return}
+  $('dlgE').close();
+};
+$('eDel').onclick=async()=>{
+  if(!lArmed){lArmed=true;$('eDel').textContent='한 번 더 누르면 삭제';return}
+  if(await write(()=>db.doc('logs/'+curL.e.id).delete()))$('dlgE').close();
 };
 $('dPrev').onclick=()=>stepItem(dSel,-1);
 $('dNext').onclick=()=>stepItem(dSel,1);
@@ -523,6 +585,14 @@ $('xlsx').onclick=async()=>{
       if(n===0)row.height=20;
     });
     ws.autoFilter={from:{row:3,column:1},to:{row:3+rows.length,column:cols.length}};
+    const ws2=wb.addWorksheet('추가·수정 내역',{views:[{state:'frozen',ySplit:1}]});
+    const c2=[['No',6,1],['구분',14,1],['문서 이름',34],['유형',8,1],['위치/항목',16],['내용',45],['수정 전',35],['수정 후',35],['등록자',12,1],['등록일',12,1]];
+    ws2.columns=c2.map(c=>({width:c[1]}));
+    const nm=id=>(sorted().find(t=>t.id===id)||{});
+    const r2=[...logs].sort((a,b)=>a.created.localeCompare(b.created)).map((e,i)=>[i+1,nm(e.target).cat||'',nm(e.target).name||'(삭제된 문서)',e.kind==='fix'?'수정':'추가',e.item||'',e.content,e.before||'',e.after||'',e.who||'',e.created.slice(0,10)]);
+    [c2.map(c=>c[0]),...r2].forEach((r,n)=>{const row=ws2.getRow(n+1);c2.forEach((c,k)=>{const cell=row.getCell(k+1),head=n===0;cell.value=r[k]??'';
+      cell.font={name:FONT,size:10,bold:head,color:{argb:head?'FFFFFFFF':'FF1B1F24'}};cell.border={top:line,left:line,bottom:line,right:line};
+      cell.alignment={vertical:'middle',horizontal:head||c[2]?'center':'left',wrapText:true};if(head)cell.fill=fill('FF2F4A7A')})});
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     a.download='템플릿가이드_현황_'+today()+'.xlsx';
@@ -537,15 +607,16 @@ render();
 // 저장소: Supabase (실시간 반영)
 let sb=null,seq=0,timer=0;
 function show(docs){
-  const it=[],ct=[];
+  const it=[],ct=[],lg=[];
   for(const [path,data] of Object.entries(docs)){
     const [c,id]=path.split('/');
-    if(c==='items')it.push({id,...data});else if(c==='cats')ct.push({id,...data});
+    if(c==='items')it.push({id,...data});else if(c==='cats')ct.push({id,...data});else if(c==='logs')lg.push({id,...data});
   }
   it.sort((a,b)=>a.id<b.id?-1:1);
-  items=it;cats=ct;ready=true;render();
+  items=it;cats=ct;logs=lg;ready=true;render();
 }
-const valid=(p,v)=>/^(items|cats)\/[\w-]{1,40}$/.test(p)&&v&&typeof v==='object'
+const valid=(p,v)=>/^(items|cats|logs)\/[\w-]{1,40}$/.test(p)&&v&&typeof v==='object'
+  &&(!p.startsWith('logs/')||(typeof v.created==='string'&&typeof v.content==='string'&&(v.kind==='add'||v.kind==='fix')))
   &&(!p.startsWith('items/')||v.state===undefined||v.state in ST)
   &&(!p.startsWith('cats/')||v.catName===undefined||(typeof v.catName==='string'&&v.catName.length>0&&v.catName.length<=20));
 const check=({data,error})=>{if(error)throw error;return data};
