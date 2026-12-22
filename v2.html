@@ -157,7 +157,7 @@ dialog textarea{min-height:80px}
   <div class="dgrid" style="margin-top:8px">
     <div><label for="dCat">구분</label><select id="dCat"></select></div>
     <div class="wide"><label for="dName">이름</label><input id="dName" maxlength="60"></div>
-    <div><label for="dVer">버전</label><input id="dVer" maxlength="40"></div>
+    <div><label for="dCnt">항목 수</label><input id="dCnt" type="number" min="0" max="9999" step="1" inputmode="numeric"></div>
     <div><label for="dOwner">담당자</label><input id="dOwner" maxlength="40"></div>
     <div><label for="dState">상태</label><select id="dState"></select></div>
     <div><label for="dDate">검토일 / 완료일</label><input id="dDate" type="date"></div>
@@ -185,7 +185,7 @@ dialog textarea{min-height:80px}
     <label for="tCat">구분 <button type="button" class="lnk" id="tNewCatB">+ 새 구분</button></label><select id="tCat"></select>
     <div id="tNewWrap" hidden><label for="tNewCat">새 구분 이름</label><input id="tNewCat" maxlength="20" autocomplete="off"></div>
     <label for="tName">이름 *</label><input id="tName" required maxlength="60" placeholder="예: 서버 점검 결과 보고서 서식">
-    <label for="tVer">버전</label><input id="tVer" maxlength="40" placeholder="예: v1.0">
+    <label for="tCnt">항목 수</label><input id="tCnt" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="예: 12">
     <div class="btns"><button type="button" data-close>취소</button><button class="pri" id="tSave">추가</button></div>
   </form>
 </dialog>
@@ -226,7 +226,7 @@ const catList=()=>{
 };
 const sorted=()=>{
   const cl=catList(),all=items.filter(x=>x.name),key=new Map(all.map((t,i)=>[t.id,t.order??cl.indexOf(t.cat)*1000+i]));
-  return live().map(t=>({state:'todo',owner:'',date:'',ver:'',note:'',...t,key:key.get(t.id)})).sort((a,b)=>a.key-b.key);
+  return live().map(t=>({state:'todo',owner:'',date:'',cnt:'',note:'',...t,key:key.get(t.id)})).sort((a,b)=>a.key-b.key);
 };
 const catOf=id=>(sorted().find(t=>t.id===id)||{}).cat;
 const timeOf=t=>times['items/'+t.id]||0;
@@ -255,7 +255,7 @@ function save(id,patch){
 }
 const match=t=>{
   const s=$('fState').value,q=$('fText').value.trim().toLowerCase();
-  return(!curCat||t.cat===curCat)&&(!s||t.state===s)&&(!q||(t.name+' '+t.ver+' '+t.owner+' '+t.note).toLowerCase().includes(q));
+  return(!curCat||t.cat===curCat)&&(!s||t.state===s)&&(!q||(t.name+' '+t.owner+' '+t.note).toLowerCase().includes(q));
 };
 
 // 카드를 옮기면 그 카드만 앞뒤 카드 사이의 값으로 저장
@@ -296,7 +296,7 @@ function makeCard(){
   return r;
 }
 function fillCard(r,t){
-  r.id=t.id;r.name.textContent=t.name;r.ver.textContent=t.ver;
+  r.id=t.id;r.name.textContent=t.name;r.ver.textContent=t.cnt===''||t.cnt==null?'항목 수 미입력':'항목 '+t.cnt+'개';
   r.card.setAttribute('aria-label',t.name+' 상세 열기');
   r.grip.style.visibility=bySort?'hidden':'';
   const row=el('div',null,'r st-'+t.state);
@@ -314,7 +314,8 @@ function render(){
   const pct=Math.round(n.ok/(all.length||1)*100);
   $('segs').replaceChildren(...['ok','review','run','todo'].map(k=>{const i=el('i');i.className='sg-'+k;i.style.flex=n[k];return i}));
   $('segs').setAttribute('aria-label','완료 '+n.ok+', 검토중 '+n.review+', 작성중 '+n.run+', 미착수 '+n.todo);
-  const sum=[el('b','완료율 '+pct+'%'),el('span','항목 '+all.length+'건')];
+  const tot=all.reduce((n,t)=>n+(Number(t.cnt)||0),0);
+  const sum=[el('b','완료율 '+pct+'%'),el('span','문서 '+all.length+'건'),el('span','항목 수 합계 '+tot)];
   [['ok','완료'],['review','검토중'],['run','작성중'],['todo','미착수']].forEach(([k,t])=>{const s=el('span',null,'lg st-'+k);s.append(el('span',null,'dot'),document.createTextNode(' '+t+' '+n[k]));sum.push(s)});
   $('sumTxt').replaceChildren(...sum);
 
@@ -337,7 +338,7 @@ function render(){
     total+=ts.length;
     const mem=all.filter(t=>t.cat===c),done=mem.filter(t=>t.state==='ok').length;
     const sec=el('section'),h=el('div',null,'grp'),l=el('div');
-    l.append(el('b',c),el('small',done+' / '+mem.length+' 완료'));
+    l.append(el('b',c),el('small',done+' / '+mem.length+' 완료 · 항목 수 '+mem.reduce((n,t)=>n+(Number(t.cnt)||0),0)));
     const ab=el('button','+ 추가');ab.disabled=!ready;ab.onclick=()=>openAdd(c);
     h.append(l,ab);
     const grid=el('div',null,'grid');
@@ -368,7 +369,7 @@ function render(){
 // ---- 상세 (입력 즉시 저장) ----
 function openDetail(id){dSel=id;dDelArmed=false;$('dDel').textContent='삭제';$('dlgD').showModal();renderDetail()}
 const setF=(x,val)=>{if(document.activeElement!==x||x.value===x.dataset.v||x.value===val){if(x.value!==val)x.value=val;x.dataset.v=val}};
-const DF=['dCat','dName','dVer','dOwner','dState','dDate','dNote'];
+const DF=['dCat','dName','dCnt','dOwner','dState','dDate','dNote'];
 function renderDetail(){
   const d=$('dlgD');if(!d.open)return;
   const t=sorted().find(x=>x.id===dSel);
@@ -377,14 +378,14 @@ function renderDetail(){
   $('dTitle').textContent=t.name;
   const ms=timeOf(t);
   $('dTime').textContent=ms?'최종 수정 '+fullTime(ms)+(ago(ms).n?' ('+ago(ms).t+')':''):'수정 이력 없음';
-  [['dCat',t.cat],['dName',t.name],['dVer',t.ver],['dOwner',t.owner],['dState',t.state],['dDate',t.date],['dNote',t.note]].forEach(([id,v])=>setF($(id),v));
+  [['dCat',t.cat],['dName',t.name],['dCnt',String(t.cnt??'')],['dOwner',t.owner],['dState',t.state],['dDate',t.date],['dNote',t.note]].forEach(([id,v])=>setF($(id),v));
   DF.forEach(id=>$(id).disabled=!ready);
   $('dPrev').disabled=$('dNext').disabled=!ready||bySort;$('dDel').disabled=!ready;
 }
 const patch=p=>{if(dSel)save(dSel,p)};
 $('dCat').onchange=()=>patch({cat:$('dCat').value,order:null});
 $('dName').onchange=()=>{const v=$('dName').value.trim();if(v)patch({name:v});else renderDetail()};
-$('dVer').onchange=()=>patch({ver:$('dVer').value.trim()});
+$('dCnt').onchange=()=>{const v=$('dCnt').value.trim();patch({cnt:v===''?'':Math.max(0,Math.min(9999,parseInt(v,10)||0))})};
 $('dOwner').onchange=()=>patch({owner:$('dOwner').value.trim()});
 $('dDate').onchange=()=>patch({date:$('dDate').value});
 $('dNote').onchange=()=>patch({note:$('dNote').value.trim()});
@@ -436,7 +437,7 @@ $('formT').onsubmit=async ev=>{
   let cat=$('tCat').value;
   if(nc){cat=await ensureCat(nc);if(!cat){$('tSave').disabled=false;return}}
   const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-  const ok=await save(id,{cat,name,ver:$('tVer').value.trim()});
+  const ok=await save(id,{cat,name,cnt:$('tCnt').value.trim()===''?'':Math.max(0,Math.min(9999,parseInt($('tCnt').value,10)||0))});
   $('tSave').disabled=false;
   if(ok){$('dlgT').close();curCat=cat;render()}
 };
@@ -498,8 +499,8 @@ $('xlsx').onclick=async()=>{
   try{
     if(!window.ExcelJS)await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
     const wb=new ExcelJS.Workbook(),title='템플릿 및 가이드 현황';
-    const cols=[['No',6,1],['구분',14,1],['이름',40],['버전',12,1],['담당자',12,1],['상태',12,1],['검토일/완료일',14,1],['메모',45],['최종 수정',17,1]];
-    const rows=catList().flatMap(c=>sorted().filter(t=>t.cat===c)).map((t,i)=>[i+1,t.cat,t.name,t.ver,t.owner,ST[t.state],t.date,t.note,timeOf(t)?fullTime(timeOf(t)):'']);
+    const cols=[['No',6,1],['구분',14,1],['이름',40],['항목 수',10,1],['담당자',12,1],['상태',12,1],['검토일/완료일',14,1],['메모',45],['최종 수정',17,1]];
+    const rows=catList().flatMap(c=>sorted().filter(t=>t.cat===c)).map((t,i)=>[i+1,t.cat,t.name,t.cnt,t.owner,ST[t.state],t.date,t.note,timeOf(t)?fullTime(timeOf(t)):'']);
     const ws=wb.addWorksheet(title,{views:[{state:'frozen',ySplit:3}],
       pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'3:3',margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2}}});
     ws.columns=cols.map(c=>({width:c[1]}));
