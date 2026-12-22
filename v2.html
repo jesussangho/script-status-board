@@ -85,6 +85,13 @@ dialog::backdrop{background:#0008}
 dialog label{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
 dialog input,dialog select,dialog textarea{width:100%}
 dialog textarea{min-height:70px;resize:vertical}
+#dlgH{width:min(860px,96vw)}
+.hl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+.hl th,.hl td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+.hl th{position:sticky;top:0;background:var(--card);color:var(--sub);font-weight:600}
+.hl td.t{white-space:nowrap;color:var(--sub)}
+.hl .ac{white-space:nowrap;font-weight:600}
+.hsc{max-height:60vh;overflow:auto}
 .btns{display:flex;gap:6px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 .btns .sp{flex:1}
 dialog label.chk{font-size:14px;color:var(--fg);margin:8px 0}
@@ -161,6 +168,7 @@ dialog textarea{min-height:80px}
   <span class="sp"></span>
   <button id="addItem" class="pri">+ 항목 추가</button>
   <button id="xlsx">엑셀 내려받기</button>
+  <button id="hBtn">수정 내역</button>
   <details class="menu" id="menu">
     <summary>관리 ▾</summary>
     <div class="pop">
@@ -177,6 +185,24 @@ dialog textarea{min-height:80px}
 <div id="sections"></div>
 <div class="empty" id="noT" hidden>조건에 맞는 항목이 없습니다. "+ 항목 추가"로 만들어 주세요.</div>
 
+<dialog id="dlgN">
+  <form method="dialog" id="formN">
+    <b>수정자 이름</b>
+    <div class="sub" style="margin-top:4px">수정 내역에 표시할 이름입니다. 이 브라우저에만 저장되며, 나중에 수정 내역 화면에서 바꿀 수 있습니다.</div>
+    <input id="nIn" maxlength="20" placeholder="예: 다니엘" autocomplete="off" style="margin-top:8px">
+    <div class="btns"><button type="button" id="nSkip">이름 없이 계속</button><button class="pri" id="nOk">확인</button></div>
+  </form>
+</dialog>
+<dialog id="dlgH">
+  <div class="dh"><b style="font-size:16px">수정 내역</b><button type="button" data-close aria-label="닫기">✕</button></div>
+  <div class="cbar" style="margin-top:8px">
+    <input id="hQ" placeholder="이름·카드·내용 검색" aria-label="수정 내역 검색">
+    <label class="chk2" style="margin:0">내 이름 <input id="hWho" maxlength="20" style="width:110px"></label>
+  </div>
+  <div class="hsc"><table class="hl"><thead><tr><th>일시</th><th>수정자</th><th>대상</th><th>작업</th><th>내용</th></tr></thead><tbody id="hBody"></tbody></table></div>
+  <div class="sub" id="hNote" style="margin-top:6px"></div>
+  <div class="btns"><button type="button" id="hMore" hidden>더 보기</button><span class="sp"></span><button type="button" id="hXls">엑셀로 내려받기</button><button type="button" data-close>닫기</button></div>
+</dialog>
 <dialog id="dlgD">
   <div class="dh">
     <div><b id="dTitle" style="font-size:16px"></b><div class="sub" id="dTime"></div></div>
@@ -208,6 +234,7 @@ dialog textarea{min-height:80px}
     <button type="button" id="dPrev" title="같은 구분 안에서 앞으로">← 앞으로</button>
     <button type="button" id="dNext" title="같은 구분 안에서 뒤로">뒤로 →</button>
     <span class="sp"></span>
+    <button type="button" id="dHist">이 카드 수정 내역</button>
     <button type="button" id="dDel">삭제</button>
     <button type="button" data-close>닫기</button>
   </div>
@@ -273,7 +300,7 @@ const opts=(sel,list)=>{sel.replaceChildren(...list.map(([v,t])=>{const o=el('op
 const pad=n=>String(n).padStart(2,'0');
 
 let db=null,ready=false,armedCat='',curCat='',bySort=false,dDelArmed=false;
-let items=[],cats=[],logs=[],bases=[],ovs=[],cmp={},times={},latest={};
+let items=[],cats=[],logs=[],hist=[],bases=[],ovs=[],cmp={},times={},latest={};
 let dragId=null,pending=false,dSel=null;
 const cardMap=new Map();
 
@@ -328,13 +355,44 @@ const fullTime=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMon
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 
 function notice(msg){const n=$('notice');n.textContent=msg||'';n.style.display=msg?'block':'none'}
+// ---- 수정 내역 ----
+const myName=()=>{try{return localStorage.getItem('gb_who')||''}catch(e){return''}};
+const setMyName=v=>{try{localStorage.setItem('gb_who',v)}catch(e){}};
+let whoP=null,bulk=0;
+function askWho(){
+  if(myName())return Promise.resolve();
+  return whoP||(whoP=new Promise(res=>{$('nIn').value='';const d=$('dlgN');d.addEventListener('close',()=>res(),{once:true});d.showModal();$('nIn').focus()}));
+}
+const HB=t=>{const d=new Date(t);return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+Math.floor(d.getMinutes()/10)};
+const short=(v,n=18)=>{v=String(v??'');return v.length>n?v.slice(0,n)+'…':v};
+async function logEv(a,c,s){
+  const t=Date.now(),id='e'+t.toString(36)+Math.random().toString(36).slice(2,4);
+  await askWho();
+  const e={t,w:myName(),a,c:short(c,30),s:short(s,140)};
+  hist.unshift({id,...e});
+  renderHist();
+  if(db)db.doc('hist/'+HB(t)).set({[id]:e}).catch(()=>{});
+}
+const FL={cat:'구분',name:'이름',cnt:'항목 수',owner:'담당자',state:'상태',date:'검토/완료일',note:'메모'};
+const lbl=(k,v)=>k==='state'?(ST[v]||v||'-'):(v===''||v==null?'-':v);
+function logItem(b,p){
+  if(bulk)return;
+  const nm=p.name||(b&&b.name)||'';
+  if(!b){logEv('카드 추가',nm,[p.cat,p.cnt!==''&&p.cnt!=null?'항목 '+p.cnt+'개':''].filter(Boolean).join(' · '));return}
+  if(p.deleted===true&&!b.deleted){logEv('카드 삭제',nm,'');return}
+  if(p.deleted===false&&b.deleted){logEv('카드 복원',nm,'');return}
+  const d=Object.keys(FL).filter(k=>k in p&&String(p[k]??'')!==String(b[k]??'')).map(k=>k==='note'?'메모 수정':FL[k]+' '+short(lbl(k,b[k]))+' → '+short(lbl(k,p[k])));
+  if(d.length)logEv('카드 수정',nm,d.join(', '));
+}
 async function write(fn){
+  await askWho();
   try{await fn();notice('');return true}
   catch(e){notice('저장하지 못했습니다. 네트워크를 확인한 뒤 다시 입력해 주세요.');render();return false}
 }
 function save(id,patch){
-  const x=items.find(e=>e.id===id);
+  const x=items.find(e=>e.id===id),before=x?{...x}:null;
   if(x)Object.assign(x,patch);else items.push({id,...patch});
+  logItem(before,patch);
   render();
   return write(()=>db.doc('items/'+id).set(patch));
 }
@@ -484,8 +542,6 @@ $('dState').onchange=()=>{
 };
 // ---- 항목 비교 (2026 대 2027) ----
 let cTab=0,cF='all',cUn=false,cQ='',curR=null;
-const myName=()=>{try{return localStorage.getItem('gb_who')||''}catch(e){return''}};
-const setMyName=v=>{try{localStorage.setItem('gb_who',v)}catch(e){}};
 const nowIso=()=>new Date().toISOString().slice(0,16);
 // OS/장비 열 이름의 짧은 표시: 영문은 첫 글자, 한글은 앞 2글자, 겹치면 겹치지 않을 때까지 늘림
 function osLabels(cols){
@@ -541,8 +597,23 @@ function renderCmp(t){
   }):[(()=>{const tr=el('tr'),td=el('td','해당 항목이 없습니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
   $('cNote').textContent='OS 표시: '+(()=>{const lb=osLabels(tb.cols);return tb.cols.map((x,i)=>lb[i]+'='+x).join(', ')})()+' / 평가대상이 달라진 칸은 주황 테두리 / ✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
 }
+function logOv(card,tab,key,p,prev){
+  const nm=(items.find(e=>e.id===card)||{}).name||'';
+  const row=tab.rows.find(b=>(b._k||rowCode(b))===key)||{};
+  const e=p.ed||(prev&&prev.ed)||row,code=e.c2||e.c||key,nn=e.n2||e.n||'';
+  const head='['+tab.name+'] '+code+(nn?' '+short(nn,24):'');
+  if(p.rm){logEv('비교 항목 삭제',nm,head);return}
+  if(!prev&&p.added){logEv('비교 항목 추가',nm,head);return}
+  const d=[];
+  if('ed' in p&&JSON.stringify(p.ed||null)!==JSON.stringify(prev&&prev.ed||null))d.push('내용 수정');
+  if(p.kind!==undefined&&(p.kind||'')!==((prev&&prev.kind)||''))d.push(p.kind?'구분 → '+KN[p.kind]:'구분 자동으로 복귀');
+  if(p.rv!==undefined&&!!p.rv!==!!(prev&&prev.rv))d.push(p.rv?'검토 완료':'검토 해제');
+  if(p.note!==undefined&&(p.note||'')!==((prev&&prev.note)||''))d.push('메모 수정');
+  if(d.length)logEv('비교 항목 수정',nm,head+' — '+d.join(', '));
+}
 async function saveOv(card,tab,key,patch){
-  const k=ovKey(card,tab.idx,key),c=cmp[card];
+  const k=ovKey(card,tab.idx,key),c=cmp[card],prev=c&&c.ov[k]?{...c.ov[k]}:null;
+  logOv(card,tab,key,patch,prev);
   if(c)c.ov[k]={...(c.ov[k]||{card,tab:tab.idx,code:key}),...patch};
   render();
   return write(()=>db.doc('rev/'+card+'-'+tab.idx+'-'+key).set({card,tab:tab.idx,code:key,...patch}));
@@ -693,6 +764,7 @@ $('cFile').onchange=async()=>{
       }
     }
     cTab=0;$('cNote').textContent=tabs.map(t=>t.name+' '+t.rows.length+'건').join(', ')+' 불러왔습니다.';
+    logEv('엑셀 불러오기',(items.find(e=>e.id===card)||{}).name,tabs.map(t=>t.name+' '+t.rows.length+'건').join(', ')+' (기존 기준 항목 교체)');
   }catch(e){$('cNote').textContent='엑셀을 읽지 못했습니다. 양식(1행 머리글, A~D열 코드·항목명)을 확인해 주세요.'}
   $('cImp').disabled=!ready;
 };
@@ -712,7 +784,9 @@ async function ensureCat(name){
   const id=old?.id||'cat'+Date.now().toString(36),doc=old?{deleted:false}:{catName:n,created:Date.now()};
   if(old)old.deleted=false;else cats.push({id,...doc});
   render();
-  return await write(()=>db.doc('cats/'+id).set(doc))?n:null;
+  if(!await write(()=>db.doc('cats/'+id).set(doc)))return null;
+  logEv(old?'구분 복원':'구분 추가','',n);
+  return n;
 }
 $('formCat').onsubmit=async ev=>{
   ev.preventDefault();
@@ -745,31 +819,37 @@ $('formT').onsubmit=async ev=>{
 };
 
 // ---- 관리 ----
-$('restore').onclick=()=>items.filter(x=>x.name&&x.deleted).forEach(t=>save(t.id,{deleted:false}));
+$('restore').onclick=async()=>{
+  const l=items.filter(x=>x.name&&x.deleted);if(!l.length)return;
+  bulk++;try{for(const t of l)await save(t.id,{deleted:false})}finally{bulk--}
+  logEv('삭제 카드 복원','',l.map(t=>t.name).join(', '));
+};
 $('delCat').onclick=async()=>{
   const c=curCat;if(!c)return;
   if(armedCat!==c){armedCat=c;render();return}
   armedCat='';
   const list=live().filter(t=>t.cat===c);
   curCat='';
-  for(const t of list)if(!await save(t.id,{deleted:true}))break;
+  bulk++;try{for(const t of list)if(!await save(t.id,{deleted:true}))break}finally{bulk--}
+  logEv('구분 삭제','',c+' (카드 '+list.length+'개 함께 삭제)');
   const cd=cats.find(x=>x.catName===c);
   if(cd&&!CATS.includes(c)){cd.deleted=true;await write(()=>db.doc('cats/'+cd.id).set({deleted:true}))}
   $('menu').open=false;render();
 };
 $('resetOrder').onclick=async()=>{
-  for(const x of items.filter(x=>x.name&&x.order!=null))if(!await save(x.id,{order:null}))break;
+  bulk++;try{for(const x of items.filter(x=>x.name&&x.order!=null))if(!await save(x.id,{order:null}))break}finally{bulk--}
+  logEv('순서 초기화','','');
 };
 $('wipeBtn').onclick=()=>{
   $('formW').reset();$('wRun').disabled=true;
-  $('wScope').textContent='저장된 데이터 '+Object.keys(latest).length+'건을 삭제합니다.';
+  $('wScope').textContent='저장된 데이터 '+Object.keys(latest).filter(p=>!p.startsWith('hist/')).length+'건을 삭제합니다. (수정 내역은 남습니다)';
   $('dlgW').showModal();
 };
 $('wText').oninput=()=>{$('wRun').disabled=$('wText').value.trim()!=='전체초기화'};
 $('formW').onsubmit=async ev=>{
   ev.preventDefault();
   if($('wText').value.trim()!=='전체초기화')return;
-  const backup={...latest},paths=Object.keys(backup);
+  const backup={...latest},paths=Object.keys(backup).filter(p=>!p.startsWith('hist/'));
   $('dlgW').close();
   if(!paths.length){notice('초기화할 내용이 없습니다.');return}
   const a=document.createElement('a');
@@ -780,6 +860,7 @@ $('formW').onsubmit=async ev=>{
   let done=0;
   for(const p of paths){if(!await write(()=>db.doc(p).delete()))break;done++}
   curCat='';render();
+  logEv('전체 초기화','',done+'건 삭제');
   if(done===paths.length)notice('전체 초기화했습니다. 되돌리려면 "복구"에서 방금 받은 백업 파일을 선택하세요.');
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -849,13 +930,53 @@ $('xlsx').onclick=async()=>{
 opts($('fState'),[['','상태 전체'],...Object.entries(ST)]);opts($('dState'),Object.entries(ST));
 render();
 
+// ---- 수정 내역 화면 ----
+let hLim=100;
+const hRows=()=>{const q=$('hQ').value.trim().toLowerCase();return hist.filter(e=>!q||((e.w||'')+' '+(e.c||'')+' '+e.a+' '+(e.s||'')).toLowerCase().includes(q))};
+function renderHist(){
+  const d=$('dlgH');if(!d||!d.open)return;
+  const all=hRows(),rows=all.slice(0,hLim);
+  $('hBody').replaceChildren(...(rows.length?rows.map(e=>{
+    const tr=el('tr');tr.append(el('td',fullTime(e.t),'t'),el('td',e.w||'(이름 없음)'),el('td',e.c||'-'),el('td',e.a,'ac'),el('td',e.s||''));return tr;
+  }):[(()=>{const tr=el('tr'),td=el('td',hist.length?'조건에 맞는 내역이 없습니다.':'아직 기록된 수정 내역이 없습니다. 이 기능을 켠 시점부터 쌓입니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
+  $('hMore').hidden=all.length<=hLim;
+  $('hNote').textContent='최근 '+Math.min(hLim,all.length)+'건 / 전체 '+all.length+'건 (90일이 지난 내역은 자동으로 정리됩니다)';
+}
+function openHist(q){$('hQ').value=q||'';$('hWho').value=myName();hLim=100;$('dlgH').showModal();renderHist()}
+$('hBtn').onclick=()=>openHist('');
+$('dHist').onclick=()=>{const t=sorted().find(x=>x.id===dSel);openHist(t?t.name:'')};
+$('hQ').oninput=()=>{hLim=100;renderHist()};
+$('hMore').onclick=()=>{hLim+=100;renderHist()};
+$('hWho').onchange=()=>setMyName($('hWho').value.trim());
+$('nOk').onclick=ev=>{ev.preventDefault();const v=$('nIn').value.trim();if(v)setMyName(v);$('dlgN').close()};
+$('nSkip').onclick=()=>$('dlgN').close();
+$('hXls').onclick=async()=>{
+  const b=$('hXls');b.disabled=true;
+  try{
+    if(!window.ExcelJS)await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+    const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('수정 내역',{views:[{state:'frozen',ySplit:1}]});
+    const cols=[['일시',17],['수정자',12],['대상',26],['작업',16],['내용',70]];
+    ws.columns=cols.map(c=>({width:c[1]}));
+    [cols.map(c=>c[0]),...hRows().map(e=>[fullTime(e.t),e.w||'(이름 없음)',e.c||'',e.a,e.s||''])].forEach((r,n)=>{
+      const row=ws.getRow(n+1);r.forEach((v,k)=>{const cell=row.getCell(k+1),head=n===0;cell.value=v;
+        cell.font={name:FONT,size:10,bold:head,color:{argb:head?'FFFFFFFF':'FF1B1F24'}};cell.border={top:line,left:line,bottom:line,right:line};
+        cell.alignment={vertical:'middle',horizontal:head?'center':'left',wrapText:true};if(head)cell.fill=fill('FF2F4A7A')});
+    });
+    ws.autoFilter={from:{row:1,column:1},to:{row:1+hRows().length,column:cols.length}};
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download='템플릿가이드_수정내역_'+today()+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){notice('엑셀 파일을 만들지 못했습니다. 네트워크를 확인한 뒤 다시 눌러 주세요.')}
+  b.disabled=false;
+};
+
 // 저장소: Supabase (실시간 반영)
 let sb=null,seq=0,timer=0;
 function show(docs){
-  const it=[],ct=[],lg=[],bs=[],ov=[];
+  const it=[],ct=[],lg=[],bs=[],ov=[],hs=[];
   for(const [path,data] of Object.entries(docs)){
     const [c,id]=path.split('/');
-    if(c==='items')it.push({id,...data});else if(c==='cats')ct.push({id,...data});else if(c==='logs')lg.push({id,...data});else if(c==='base')bs.push({...data,_t:times[path]||0});else if(c==='rev')ov.push({...data,_t:times[path]||0});
+    if(c==='items')it.push({id,...data});else if(c==='cats')ct.push({id,...data});else if(c==='logs')lg.push({id,...data});else if(c==='base')bs.push({...data,_t:times[path]||0});else if(c==='rev')ov.push({...data,_t:times[path]||0});else if(c==='hist')Object.entries(data).forEach(([k,e])=>hs.push({id:k,...e}));
   }
   it.sort((a,b)=>a.id<b.id?-1:1);
   const m={};
@@ -882,12 +1003,13 @@ function show(docs){
     c.time=Math.max(c.time,o._t);c.ov[ovKey(o.card,o.tab,o.code)]=o;
   });
   cmp=m;
-  items=it;cats=ct;logs=lg;ready=true;render();
+  hs.sort((a,b)=>b.t-a.t);hist=hs;items=it;cats=ct;logs=lg;ready=true;render();renderHist();
 }
-const valid=(p,v)=>/^(items|cats|logs|base|rev)\/[\w-]{1,40}$/.test(p)&&v&&typeof v==='object'
+const valid=(p,v)=>/^(items|cats|logs|base|rev|hist)\/[\w-]{1,40}$/.test(p)&&v&&typeof v==='object'
   &&(!p.startsWith('base/')||(Array.isArray(v.rows)&&typeof v.card==='string'))
   &&(!p.startsWith('rev/')||(typeof v.card==='string'&&typeof v.code==='string'))
   &&(!p.startsWith('logs/')||(typeof v.created==='string'&&typeof v.content==='string'&&(v.kind==='add'||v.kind==='fix')))
+  &&(!p.startsWith('hist/')||Object.values(v).every(e=>e&&typeof e==='object'&&typeof e.t==='number'))
   &&(!p.startsWith('items/')||v.state===undefined||v.state in ST)
   &&(!p.startsWith('cats/')||v.catName===undefined||(typeof v.catName==='string'&&v.catName.length>0&&v.catName.length<=20));
 const check=({data,error})=>{if(error)throw error;return data};
@@ -898,8 +1020,14 @@ async function load(){
     if(my!==seq)return;
     latest=Object.fromEntries(rows.map(r=>[r.path,r.data]));
     times=Object.fromEntries(rows.map(r=>[r.path,Date.parse(r.updated_at)||0]));
-    notice('');show(latest);
+    notice('');show(latest);pruneHist(rows);
   }catch(e){notice('데이터를 불러오지 못했습니다: '+(e.message||e))}
+}
+let pruned=false;
+function pruneHist(rows){
+  if(pruned)return;pruned=true;
+  const lim=HB(Date.now()-90*864e5);
+  rows.filter(r=>r.path.startsWith('hist/')&&r.path.slice(5)<lim).forEach(r=>db.doc(r.path).delete().catch(()=>{}));
 }
 const refresh=()=>{clearTimeout(timer);timer=setTimeout(load,150)};
 if(SUPABASE_URL&&SUPABASE_KEY&&window.supabase){
@@ -920,7 +1048,9 @@ if(SUPABASE_URL&&SUPABASE_KEY&&window.supabase){
   $('impFile').onchange=async()=>{
     try{
       for(const f of $('impFile').files){
-        for(const [p,v] of Object.entries(JSON.parse(await f.text())))if(valid(p,v))await db.doc(p).set(v);
+        let n=0;
+        for(const [p,v] of Object.entries(JSON.parse(await f.text())))if(valid(p,v)){await db.doc(p).set(v);n++}
+        logEv('백업 복구',f.name,n+'건');
       }
       notice('복구를 완료했습니다.');
     }catch(e){notice('복구에 실패했습니다. 백업으로 만든 .json 파일인지 확인해 주세요.')}
