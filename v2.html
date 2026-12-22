@@ -112,12 +112,14 @@ button.lnk{border:0;background:none;color:var(--acc);padding:2px 0;font-size:12p
 .r .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nt{font-size:12px;color:var(--sub);margin:6px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 dialog textarea{min-height:80px}
+.swt{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line,#d0d5dd);border-radius:10px;margin:0 0 10px}.swt a{padding:6px 14px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;color:inherit}.swt a.on{background:var(--acc);color:var(--bg)}
 </style>
 </head>
 <body>
 <main>
+<nav class="swt" aria-label="화면 전환"><a href="./">점검 스크립트 테스트</a><a href="v2.html" class="on" aria-current="page">템플릿·가이드</a></nav>
 <h1>템플릿 및 가이드 현황</h1>
-<div class="sub">담당자·상태를 입력하면 바로 저장됩니다. 누구나 보고 수정할 수 있는 페이지입니다. IP, 계정, 비밀번호, 고객사명은 적지 마세요. · <a href="./">점검 스크립트 테스트 현황</a></div>
+<div class="sub">담당자·상태를 입력하면 바로 저장됩니다. 누구나 보고 수정할 수 있는 페이지입니다. IP, 계정, 비밀번호, 고객사명은 적지 마세요.</div>
 <div id="notice" role="status"></div>
 <div class="sum">
   <div class="seg" id="segs" role="img"></div>
