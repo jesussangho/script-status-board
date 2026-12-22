@@ -136,7 +136,7 @@ dialog textarea{min-height:80px}
 .ctb .old{font-size:11px;color:var(--sub);text-decoration:line-through;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ctb select{width:auto;font-size:12px;padding:1px 2px;height:auto}
 .kb-new{color:var(--ok)}.kb-chg{color:var(--run)}.kb-del{color:var(--ng)}
-.ov{display:inline-block;width:17px;text-align:center;font-size:10px;border-radius:4px;margin-right:2px;background:var(--bg);color:var(--sub)}
+.ov{display:inline-block;min-width:17px;padding:0 3px;box-sizing:border-box;text-align:center;font-size:10px;border-radius:4px;margin-right:2px;background:var(--bg);color:var(--sub)}
 .ov.y{background:var(--acc);color:var(--card)}
 .ov.d{outline:1px solid var(--run)}
 .ctb td button{font-size:11px;padding:1px 8px;height:auto}
@@ -200,7 +200,7 @@ dialog textarea{min-height:80px}
       <label class="chk2"><input type="checkbox" id="cUn"> 검토 전만</label>
       <input id="cQ" placeholder="코드·항목명 검색" aria-label="항목 검색">
     </div>
-    <div class="csc"><table class="ctb"><colgroup><col style="width:78px"><col><col style="width:112px"><col style="width:84px"><col style="width:104px"></colgroup>
+    <div class="csc"><table class="ctb"><colgroup><col style="width:78px"><col><col style="width:150px"><col style="width:84px"><col style="width:104px"></colgroup>
       <thead><tr><th>코드</th><th>항목명 (2027 기준)</th><th>평가대상 26 → 27</th><th>구분</th><th>검토</th></tr></thead><tbody id="cBody"></tbody></table></div>
     <div class="sub" id="cNote"></div>
   </div>
@@ -487,10 +487,21 @@ let cTab=0,cF='all',cUn=false,cQ='',curR=null;
 const myName=()=>{try{return localStorage.getItem('gb_who')||''}catch(e){return''}};
 const setMyName=v=>{try{localStorage.setItem('gb_who',v)}catch(e){}};
 const nowIso=()=>new Date().toISOString().slice(0,16);
-const osLetter=n=>(String(n).replace(/[^A-Za-z]/g,'')[0]||'?').toUpperCase();
+// OS/장비 열 이름의 짧은 표시: 영문은 첫 글자, 한글은 앞 2글자, 겹치면 겹치지 않을 때까지 늘림
+function osLabels(cols){
+  const base=cols.map(c=>String(c).replace(/\s*group$/i,'').replace(/\s+/g,'').trim()||'?');
+  const out=base.map(b=>/^[A-Za-z]/.test(b)?1:2);
+  const lab=()=>base.map((b,i)=>{const x=b.slice(0,out[i]);return /^[A-Za-z]/.test(x)?x.toUpperCase():x});
+  for(let g=0;g<8;g++){
+    const l=lab(),dup=new Set(l.filter((x,i)=>l.indexOf(x)!==i));
+    if(!dup.size)break;
+    base.forEach((b,i)=>{if(dup.has(l[i])&&out[i]<b.length)out[i]++});
+  }
+  return lab();
+}
 function flagsHtml(cols,a,b){
-  const w=el('span');
-  cols.forEach((c,i)=>{const x=el('span',osLetter(c),'ov'+(b[i]==='1'?' y':'')+((a[i]||'0')!==(b[i]||'0')?' d':''));x.title=c;w.append(x)});
+  const w=el('span'),lb=osLabels(cols);
+  cols.forEach((c,i)=>{const x=el('span',lb[i],'ov'+(b[i]==='1'?' y':'')+((a[i]||'0')!==(b[i]||'0')?' d':''));x.title=c;w.append(x)});
   return w;
 }
 function renderCmp(t){
@@ -528,7 +539,7 @@ function renderCmp(t){
     const b=el('button','수정');b.type='button';b.disabled=!ready;b.onclick=()=>openReview(t.id,tb,x);rv.append(b);
     tr.append(code,nm,fl,kd,rv);return tr;
   }):[(()=>{const tr=el('tr'),td=el('td','해당 항목이 없습니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
-  $('cNote').textContent='OS 표시: '+tb.cols.map(x=>osLetter(x)+'='+x).join(', ')+' / 평가대상이 달라진 칸은 주황 테두리 / ✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
+  $('cNote').textContent='OS 표시: '+(()=>{const lb=osLabels(tb.cols);return tb.cols.map((x,i)=>lb[i]+'='+x).join(', ')})()+' / 평가대상이 달라진 칸은 주황 테두리 / ✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
 }
 async function saveOv(card,tab,key,patch){
   const k=ovKey(card,tab.idx,key),c=cmp[card];
