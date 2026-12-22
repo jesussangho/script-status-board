@@ -300,7 +300,7 @@ const opts=(sel,list)=>{sel.replaceChildren(...list.map(([v,t])=>{const o=el('op
 const pad=n=>String(n).padStart(2,'0');
 
 let db=null,ready=false,armedCat='',curCat='',bySort=false,dDelArmed=false;
-let items=[],cats=[],logs=[],hist=[],bases=[],ovs=[],cmp={},times={},latest={};
+let items=[],cats=[],logs=[],hist=[],legacy=[],bases=[],ovs=[],cmp={},times={},latest={};
 let dragId=null,pending=false,dSel=null;
 const cardMap=new Map();
 
@@ -932,13 +932,13 @@ render();
 
 // ---- 수정 내역 화면 ----
 let hLim=100;
-const hRows=()=>{const q=$('hQ').value.trim().toLowerCase();return hist.filter(e=>!q||((e.w||'')+' '+(e.c||'')+' '+e.a+' '+(e.s||'')).toLowerCase().includes(q))};
+const hRows=()=>{const q=$('hQ').value.trim().toLowerCase();return hist.concat(legacy).sort((a,b)=>b.t-a.t).filter(e=>!q||((e.w||'')+' '+(e.c||'')+' '+e.a+' '+(e.s||'')).toLowerCase().includes(q))};
 function renderHist(){
   const d=$('dlgH');if(!d||!d.open)return;
   const all=hRows(),rows=all.slice(0,hLim);
   $('hBody').replaceChildren(...(rows.length?rows.map(e=>{
     const tr=el('tr');tr.append(el('td',fullTime(e.t),'t'),el('td',e.w||'(이름 없음)'),el('td',e.c||'-'),el('td',e.a,'ac'),el('td',e.s||''));return tr;
-  }):[(()=>{const tr=el('tr'),td=el('td',hist.length?'조건에 맞는 내역이 없습니다.':'아직 기록된 수정 내역이 없습니다. 이 기능을 켠 시점부터 쌓입니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
+  }):[(()=>{const tr=el('tr'),td=el('td',hist.length+legacy.length?'조건에 맞는 내역이 없습니다.':'아직 기록된 수정 내역이 없습니다. 이 기능을 켠 시점부터 쌓입니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
   $('hMore').hidden=all.length<=hLim;
   $('hNote').textContent='최근 '+Math.min(hLim,all.length)+'건 / 전체 '+all.length+'건 (90일이 지난 내역은 자동으로 정리됩니다)';
 }
@@ -1003,7 +1003,18 @@ function show(docs){
     c.time=Math.max(c.time,o._t);c.ov[ovKey(o.card,o.tab,o.code)]=o;
   });
   cmp=m;
-  hs.sort((a,b)=>b.t-a.t);hist=hs;items=it;cats=ct;logs=lg;ready=true;render();renderHist();
+  hs.sort((a,b)=>b.t-a.t);hist=hs;
+  // 내역 기능 이전에 저장된 비교 항목 검토 기록(수정자·시각이 남아 있는 것)을 함께 보여줌
+  const t0=hs.length?hs[hs.length-1].t:Infinity;
+  legacy=ov.filter(o=>o._t<t0).map(o=>{
+    const c=m[o.card],tb=c&&c.tabs.find(x=>x.idx===o.tab);if(!tb)return null;
+    const row=tb.rows.find(b=>(b._k||rowCode(b))===o.code)||{},e=o.ed||row,code=e.c2||e.c||o.code,nn=e.n2||e.n||'';
+    const d=o.rm?['삭제']:o.added?['추가']:[o.ed?'내용 수정':'',o.kind?'구분 → '+KN[o.kind]:'',o.rv?'검토 완료':'',o.note?'메모: '+short(o.note,40):''].filter(Boolean);
+    if(!d.length)return null;
+    let t=Date.parse((o.at||o.kat||'')+'Z');if(!t)t=o._t;
+    return{id:'L'+o.card+o.tab+o.code,t,w:o.who||o.kby||'',a:'비교 항목 (이전 기록)',c:short((it.find(x=>x.id===o.card)||{}).name||'',30),s:'['+tb.name+'] '+code+(nn?' '+short(nn,24):'')+' — '+d.join(', ')};
+  }).filter(Boolean);
+  items=it;cats=ct;logs=lg;ready=true;render();renderHist();
 }
 const valid=(p,v)=>/^(items|cats|logs|base|rev|hist)\/[\w-]{1,40}$/.test(p)&&v&&typeof v==='object'
   &&(!p.startsWith('base/')||(Array.isArray(v.rows)&&typeof v.card==='string'))
