@@ -117,7 +117,9 @@ dialog textarea{min-height:80px}
 .ctabs{display:flex;gap:2px;margin-bottom:6px}
 .ctabs button{border-radius:8px 8px 0 0}
 .ctabs button.on{background:var(--fg);color:var(--card)}
-.csum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.rgrid .wide{grid-column:1/-1}
+.osg{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;align-items:center;font-size:13px}.osg label{margin:0;font-size:13px;color:var(--fg)}.osg input{width:auto;margin-right:4px}
+.csum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0}
 .csum div{background:var(--bg);border-radius:8px;padding:5px 10px;font-size:11px;color:var(--sub)}
 .csum b{display:block;font-size:17px;color:var(--fg)}
 .csum .k-new b{color:var(--ok)}.csum .k-chg b{color:var(--run)}.csum .k-del b{color:var(--ng)}
@@ -190,7 +192,7 @@ dialog textarea{min-height:80px}
     <div class="wide"><label for="dNote">메모</label><textarea id="dNote" maxlength="1000"></textarea></div>
   </div>
   <div class="dsec" id="cmpSec">
-    <div class="top"><b id="cTitle">항목 비교</b><button type="button" id="cImp">엑셀 불러오기</button><input id="cFile" type="file" accept=".xlsx" hidden></div>
+    <div class="top"><b id="cTitle">항목 비교</b><button type="button" id="cAddRow">+ 항목 추가</button><button type="button" id="cImp">엑셀 불러오기</button><input id="cFile" type="file" accept=".xlsx" hidden></div>
     <div class="ctabs" id="cTabs"></div>
     <div id="cSum" class="csum"></div>
     <div class="cbar">
@@ -213,13 +215,20 @@ dialog textarea{min-height:80px}
 <dialog id="dlgR">
   <form id="formR">
     <b id="rTitle"></b>
-    <div class="sub" id="rName"></div>
-    <label for="rKind">구분 <span class="sub" id="rAuto"></span></label><select id="rKind"></select>
+    <div class="rgrid">
+      <div><label for="rC">코드 (2026)</label><input id="rC" maxlength="30"></div>
+      <div><label for="rC2">코드 (2027)</label><input id="rC2" maxlength="30"></div>
+      <div class="wide"><label for="rN">항목명 (2026)</label><input id="rN" maxlength="150"></div>
+      <div class="wide"><label for="rN2">항목명 (2027)</label><input id="rN2" maxlength="150"></div>
+    </div>
+    <label>평가대상</label>
+    <div id="rOs"></div>
+    <label for="rKind">구분</label><select id="rKind"></select>
     <label for="rNote">검토 의견 (추가·변경 사유, 변경 내용)</label><textarea id="rNote" maxlength="2000"></textarea>
     <label class="chk"><input type="checkbox" id="rDone">검토 완료</label>
     <label for="rWho">등록자</label><input id="rWho" maxlength="40">
     <div class="sub" id="rHist"></div>
-    <div class="btns"><span class="sp"></span><button type="button" data-close>취소</button><button class="pri" id="rSave">저장</button></div>
+    <div class="btns"><button type="button" id="rDel">항목 삭제</button><span class="sp"></span><button type="button" data-close>취소</button><button class="pri" id="rSave">저장</button></div>
   </form>
 </dialog>
 <dialog id="dlgCat">
@@ -287,10 +296,23 @@ const autoKind=r=>!r.c?'new':!r.c2?'del':(nz(r.n)!==nz(r.n2)||r.o!==r.p?'chg':'o
 const ovKey=(card,tab,code)=>card+'|'+tab+'|'+code;
 const rowCode=r=>r.c2||r.c;
 const effKind=(r,ov)=>ov&&ov.kind?ov.kind:autoKind(r);
+function cmpRows(card,tb){
+  const c=cmp[card]||{ov:{}},out=[];
+  tb.rows.forEach(b=>{
+    const k=b._k||(b._k=rowCode(b)),o=c.ov[ovKey(card,tb.idx,k)];
+    if(o&&o.rm)return;
+    const r=o&&o.ed?{...o.ed,_k:k}:{...b,_k:k},a=autoKind(r);
+    out.push({r,o,a,k:(o&&o.kind)||a,add:false});
+  });
+  Object.values(c.ov).forEach(o=>{
+    if(o.added&&o.tab===tb.idx&&!o.rm&&o.ed){const r={...o.ed,_k:o.code},a=autoKind(r);out.push({r,o,a,k:o.kind||a,add:true})}
+  });
+  return out;
+}
 function cmpStat(card){
   const c=cmp[card];if(!c)return null;
   const n={old:0,new:0,chg:0,del:0,todo:0};
-  c.tabs.forEach(t=>t.rows.forEach(r=>{const o=c.ov[ovKey(card,t.idx,rowCode(r))],k=effKind(r,o);n[k]++;if(k!=='old'&&!(o&&o.rv))n.todo++}));
+  c.tabs.forEach(t=>cmpRows(card,t).forEach(({o,k})=>{n[k]++;if(k!=='old'&&!(o&&o.rv))n.todo++}));
   return n;
 }
 function ago(ms){
@@ -473,7 +495,7 @@ function flagsHtml(cols,a,b){
 }
 function renderCmp(t){
   const c=cmp[t.id],has=!!(c&&c.tabs.length);
-  $('cImp').disabled=!ready;
+  $('cImp').disabled=!ready;$('cAddRow').disabled=!ready||!has;
   $('cTitle').textContent='항목 비교 (2026 대 2027)';
   $('cTabs').replaceChildren(...(has?c.tabs.map((x,i)=>{const b=el('button',x.name);b.type='button';b.className=(i===cTab?'on':'');b.onclick=()=>{cTab=i;renderCmp(t)};return b}):[]));
   if(!has){
@@ -483,63 +505,82 @@ function renderCmp(t){
   $('cSum').style.display='';
   if(cTab>=c.tabs.length)cTab=0;
   const tb=c.tabs[cTab],n={old:0,new:0,chg:0,del:0};
-  const list=tb.rows.map(r=>{const o=c.ov[ovKey(t.id,tb.idx,rowCode(r))],a=autoKind(r),k=o&&o.kind?o.kind:a;n[k]++;return{r,o,a,k}});
-  $('cSum').replaceChildren(...['old','new','chg','del'].map(k=>{const d=el('div',KN[k],'k-'+k);d.append(el('b',String(n[k])));return d}));
+  const list=cmpRows(t.id,tb);
+  list.forEach(x=>n[x.k]++);
+  const tot=el('div','전체');tot.append(el('b',String(list.length)));
+  $('cSum').replaceChildren(tot,...['old','new','chg','del'].map(k=>{const d=el('div',KN[k],'k-'+k);d.append(el('b',String(n[k])));return d}));
   const q=cQ.trim().toLowerCase();
-  const rows=list.filter(x=>(cF==='all'||x.k===cF)&&(!cUn||(x.k!=='old'&&!(x.o&&x.o.rv)))&&(!q||(rowCode(x.r)+' '+x.r.n+' '+x.r.n2).toLowerCase().includes(q)));
-  $('cBody').replaceChildren(...(rows.length?rows.map(({r,o,a,k})=>{
+  const rows=list.filter(x=>(cF==='all'||x.k===cF)&&(!cUn||(x.k!=='old'&&!(x.o&&x.o.rv)))&&(!q||(x.r._k+' '+x.r.c+' '+x.r.c2+' '+x.r.n+' '+x.r.n2).toLowerCase().includes(q)));
+  $('cBody').replaceChildren(...(rows.length?rows.map(x=>{
+    const {r,o,a,k}=x;
     const tr=el('tr'),code=el('td',rowCode(r),'cd'),nm=el('td'),fl=el('td'),kd=el('td'),rv=el('td');
+    if(x.add||(o&&o.ed)){const m=el('span',' *');m.title=x.add?'직접 추가한 항목':'직접 수정한 항목';code.append(m)}
     nm.append(el('div',r.n2||r.n,'nm2'));nm.title=(r.n2||r.n)+(o&&o.note?'\n'+o.note:'');
     if(k==='chg'&&r.n&&r.n2&&nz(r.n)!==nz(r.n2))nm.append(el('div',r.n,'old'));
-    else if(o&&o.note)nm.append(el('div',o.note,'old')),nm.lastChild.style.textDecoration='none';
+    else if(o&&o.note){const d=el('div',o.note,'old');d.style.textDecoration='none';nm.append(d)}
     fl.append(flagsHtml(tb.cols,r.o||'',r.p||''));
     const sel=el('select');sel.className='kb-'+k;sel.setAttribute('aria-label',rowCode(r)+' 구분');
     Object.entries(KN).forEach(([v,tx])=>{const op=el('option',tx+(v===a?' (자동)':''));op.value=v;sel.append(op)});
     sel.value=k;sel.disabled=!ready;
-    sel.onchange=()=>setKind(t.id,tb,r,sel.value);
-    kd.append(sel);if(o&&o.kind&&o.kind!==a){const e=el('span',' ✎');e.title='직접 변경 '+(o.kby||'')+' '+(o.kat||'');kd.append(e)}
-    if(k==='old')rv.append(el('span','-','rvs'));
-    else{rv.append(el('span',o&&o.rv?'검토 완료':'검토 전','rvs '+(o&&o.rv?'ok':'todo')),document.createTextNode(' '));const b=el('button','수정');b.type='button';b.disabled=!ready;b.onclick=()=>openReview(t.id,tb,r);rv.append(b)}
+    sel.onchange=()=>saveOv(t.id,tb,r._k,{kind:sel.value===a?'':sel.value,kby:myName(),kat:nowIso()});
+    kd.append(sel);if(o&&o.kind&&o.kind!==a){const e=el('span',' ✎');e.title='구분 직접 변경 '+(o.kby||'')+' '+(o.kat||'');kd.append(e)}
+    if(k!=='old')rv.append(el('span',o&&o.rv?'검토 완료':'검토 전','rvs '+(o&&o.rv?'ok':'todo')),document.createTextNode(' '));
+    const b=el('button','수정');b.type='button';b.disabled=!ready;b.onclick=()=>openReview(t.id,tb,x);rv.append(b);
     tr.append(code,nm,fl,kd,rv);return tr;
   }):[(()=>{const tr=el('tr'),td=el('td','해당 항목이 없습니다.','sub');td.colSpan=5;tr.append(td);return tr})()]));
-  $('cNote').textContent='OS 표시: '+tb.cols.map(x=>osLetter(x)+'='+x).join(', ')+' / 평가대상이 달라진 칸은 주황 테두리 / ✎는 자동 판정과 다르게 직접 바꾼 항목';
+  $('cNote').textContent='OS 표시: '+tb.cols.map(x=>osLetter(x)+'='+x).join(', ')+' / 평가대상이 달라진 칸은 주황 테두리 / ✎ 구분 직접 변경 / * 직접 수정·추가한 항목';
 }
-async function saveOv(card,tab,code,patch){
-  const key=ovKey(card,tab.idx,code),c=cmp[card];
-  if(c)c.ov[key]={...(c.ov[key]||{}),...patch};
+async function saveOv(card,tab,key,patch){
+  const k=ovKey(card,tab.idx,key),c=cmp[card];
+  if(c)c.ov[k]={...(c.ov[k]||{card,tab:tab.idx,code:key}),...patch};
   render();
-  return write(()=>db.doc('rev/'+card+'-'+tab.idx+'-'+code).set({card,tab:tab.idx,code,...patch}));
+  return write(()=>db.doc('rev/'+card+'-'+tab.idx+'-'+key).set({card,tab:tab.idx,code:key,...patch}));
 }
-function setKind(card,tab,r,v){
-  const a=autoKind(r);
-  saveOv(card,tab,rowCode(r),{kind:v===a?'':v,kby:myName(),kat:nowIso()});
-}
-function openReview(card,tab,r){
-  const code=rowCode(r),o=(cmp[card]||{ov:{}}).ov[ovKey(card,tab.idx,code)]||{},a=autoKind(r);
-  curR={card,tab,r,code};
+function openReview(card,tab,x){
+  const isNew=!x,r=x?x.r:{c:'',n:'',c2:'',n2:'',o:'',p:''},o=x&&x.o||{},cols=tab.cols;
+  curR={card,tab,x,key:isNew?'x'+Date.now().toString(36):r._k};
   $('formR').reset();
-  $('rTitle').textContent=code+' 검토';
-  $('rName').textContent=r.n2||r.n;
+  $('rTitle').textContent=isNew?'항목 추가 ('+tab.name+')':(rowCode(r)+' 수정');
+  $('rC').value=r.c||'';$('rN').value=r.n||'';$('rC2').value=r.c2||'';$('rN2').value=r.n2||'';
+  const g=el('div',null,'osg');g.append(el('span',''),el('b','2026'),el('b','2027'));
+  cols.forEach((cn,i)=>{
+    const mk=(grp,v)=>{const l=el('label'),i2=el('input');i2.type='checkbox';i2.checked=(v||'')[i]==='1';i2.dataset.g=grp;i2.dataset.i=i;l.append(i2,document.createTextNode('사용'));return l};
+    g.append(el('span',cn),mk('o',r.o),mk('p',r.p));
+  });
+  $('rOs').replaceChildren(g);
+  const a=autoKind(r);
   opts($('rKind'),Object.entries(KN).map(([v,t])=>[v,t+(v===a?' (자동)':'')]));
-  $('rKind').value=o.kind||a;
-  $('rAuto').textContent='';
+  $('rKind').value=(x&&x.k)||a;delete $('rKind').dataset.t;
   $('rNote').value=o.note||'';$('rDone').checked=!!o.rv;
-  const t=sorted().find(x=>x.id===card)||{};
+  const t=sorted().find(y=>y.id===card)||{};
   $('rWho').value=o.who||myName()||t.owner||'';
   $('rHist').textContent=o.kind&&o.kind!==a?'구분을 직접 변경함: '+(o.kby||'-')+' '+(o.kat||''):'';
+  $('rDel').hidden=isNew;$('rDel').textContent='항목 삭제';curR.armed=false;
   $('dlgR').showModal();
 }
+$('rKind').onchange=()=>{$('rKind').dataset.t='1'};
+$('cAddRow').onclick=()=>{const c=cmp[dSel];if(c&&c.tabs[cTab])openReview(dSel,c.tabs[cTab],null)};
+const flagStr=(grp,n)=>Array.from({length:n},(_,i)=>{const e=document.querySelector('#rOs input[data-g="'+grp+'"][data-i="'+i+'"]');return e&&e.checked?'1':'0'}).join('');
 $('formR').onsubmit=async ev=>{
   ev.preventDefault();
-  const a=autoKind(curR.r),k=$('rKind').value,who=$('rWho').value.trim();
+  const n=curR.tab.cols.length,who=$('rWho').value.trim();
+  const ed={c:nz($('rC').value),n:nz($('rN').value),c2:nz($('rC2').value),n2:nz($('rN2').value),o:flagStr('o',n),p:flagStr('p',n)};
+  if(!ed.c&&!ed.c2){$('rHist').textContent='코드(2026 또는 2027)를 하나 이상 입력하세요.';return}
   setMyName(who);
-  const o=(cmp[curR.card]||{ov:{}}).ov[ovKey(curR.card,curR.tab.idx,curR.code)]||{};
+  const o=(curR.x&&curR.x.o)||{},isNew=!curR.x;
+  const orig=curR.x&&!curR.x.add?curR.tab.rows.find(b=>(b._k||rowCode(b))===curR.key):null;
+  const same=orig&&['c','n','c2','n2','o','p'].every(f=>(orig[f]||'')===ed[f]);
   const p={note:$('rNote').value.trim(),rv:$('rDone').checked,who,at:nowIso()};
-  if((o.kind||a)!==k){p.kind=k===a?'':k;p.kby=who;p.kat=nowIso()}
+  if(isNew||curR.x.add){p.added=true;p.ed=ed}else p.ed=same?null:ed;
+  if($('rKind').dataset.t){const a=autoKind(ed),k=$('rKind').value;p.kind=k===a?'':k;p.kby=who;p.kat=nowIso()}
   $('rSave').disabled=true;
-  const ok=await saveOv(curR.card,curR.tab,curR.code,p);
+  const ok=await saveOv(curR.card,curR.tab,curR.key,p);
   $('rSave').disabled=false;
   if(ok)$('dlgR').close();
+};
+$('rDel').onclick=async()=>{
+  if(!curR.armed){curR.armed=true;$('rDel').textContent='한 번 더 누르면 삭제';return}
+  if(await saveOv(curR.card,curR.tab,curR.key,{rm:true}))$('dlgR').close();
 };
 document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{cF=b.dataset.cf;document.querySelectorAll('[data-cf]').forEach(x=>x.classList.toggle('on',x===b));renderDetail()});
 $('cUn').onchange=()=>{cUn=$('cUn').checked;renderDetail()};
@@ -720,8 +761,8 @@ $('xlsx').onclick=async()=>{
     const c2=[['No',6,1],['구분',12,1],['문서',24],['탭',10,1],['코드',12,1],['항목명(2026)',36],['항목명(2027)',36],['평가대상(2026)',16,1],['평가대상(2027)',16,1],['자동 판정',10,1],['최종 구분',10,1],['직접 변경',10,1],['검토',10,1],['검토 의견',40],['등록자',12,1],['수정일',17,1]];
     ws2.columns=c2.map(c=>({width:c[1]}));
     const r2=[];
-    sorted().forEach(t=>{const c=cmp[t.id];if(!c)return;c.tabs.forEach(tb=>tb.rows.forEach(r=>{
-      const o=c.ov[ovKey(t.id,tb.idx,rowCode(r))]||{},a=autoKind(r),k=o.kind||a;
+    sorted().forEach(t=>{const c=cmp[t.id];if(!c)return;c.tabs.forEach(tb=>cmpRows(t.id,tb).forEach(({r,o:ov,a,k})=>{
+      const o=ov||{};
       const fl=x=>tb.cols.filter((_,i)=>(x||'')[i]==='1').join('/');
       r2.push([r2.length+1,t.cat,t.name,tb.name,rowCode(r),r.n,r.n2,fl(r.o),fl(r.p),KN[a],KN[k],k!==a?'O':'',k==='old'?'':(o.rv?'완료':'검토 전'),o.note||'',o.who||'',o.at||'']);
     }))});
