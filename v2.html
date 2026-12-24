@@ -317,7 +317,8 @@ dialog textarea{min-height:80px}
 const SUPABASE_URL='https://fmmodlqfmizyjfhakpki.supabase.co';
 const SUPABASE_KEY='sb_publishable_jbohiq5XKvyf0u0vfyIZRA_N-znSVgu';
 const TABLE='guideboard',RPC='guideboard_merge'; // 점검 스크립트 테스트 현황(testboard)과 별도 테이블
-const CATS=['템플릿','가이드'];
+const CATS=['취약점 템플릿','위험평가 템플릿','가이드'];
+const CAT_OLD={'템플릿':'취약점 템플릿'}; // 예전 구분 이름은 새 이름으로 표시
 const ST={todo:'미착수',run:'작성중',review:'검토중',ok:'완료'};
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
@@ -1183,7 +1184,7 @@ function show(docs){
     c.time=Math.max(c.time,o._t);c.ov[ovKey(o.card,o.tab,o.code)]=o;
   });
   cmp=m;
-  bases=bs;hs.sort((a,b)=>b.t-a.t);hist=hs;
+  it.forEach(t=>{if(CAT_OLD[t.cat])t.cat=CAT_OLD[t.cat]});bases=bs;hs.sort((a,b)=>b.t-a.t);hist=hs;
   // 내역 기능 이전에 저장된 비교 항목 검토 기록(수정자·시각이 남아 있는 것)을 함께 보여줌
   const t0=hs.length?hs[hs.length-1].t:Infinity;
   legacy=ov.filter(o=>o._t<t0).map(o=>{
